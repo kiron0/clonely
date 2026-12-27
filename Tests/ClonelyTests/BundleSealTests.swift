@@ -66,15 +66,31 @@ final class BundleSealTests: BundleTestCase {
         XCTAssertTrue(LocalSignature.isIntact(try clone(source), includingNestedCode: true))
     }
 
+    private func signedCode(of binary: Data) -> [Range<Int>] {
+        func number(_ offset: Int) -> Int { binary[offset..<(offset + 4)].reduce(0) { $0 << 8 | Int($1) } }
+        guard number(0) == 0xCAFE_BABE else { return [0..<binary.count] }
+        return (0..<number(4)).map { index in
+            let start = number(16 + index * 20)
+            return start..<(start + number(20 + index * 20))
+        }
+    }
+
     func testADamagedFrameworkIsNeverInstalled() throws {
         let source = try signedApp()
         let binary = source.appending(path: "Contents/Frameworks/Electron Framework.framework/Versions/A/Electron Framework")
-        var bytes = try Data(contentsOf: binary)
-        bytes[bytes.count / 3] ^= 0xFF
-        try bytes.write(to: binary)
-        XCTAssertThrowsError(try clone(source))
-        XCTAssertEqual(library.count, 0)
-        XCTAssertEqual((try? files.contentsOfDirectory(atPath: output.path)) ?? [], [])
+        let intact = try Data(contentsOf: binary)
+        let architectures = signedCode(of: intact)
+        XCTAssertGreaterThan(architectures.count, 1)
+        for code in architectures {
+            var bytes = intact
+            bytes[code.lowerBound + code.count / 3] ^= 0xFF
+            try bytes.write(to: binary)
+            XCTAssertThrowsError(try clone(source), "\(code)")
+            XCTAssertEqual(library.count, 0)
+            XCTAssertEqual((try? files.contentsOfDirectory(atPath: output.path)) ?? [], [])
+        }
+        try intact.write(to: binary)
+        XCTAssertTrue(LocalSignature.isIntact(try clone(source), includingNestedCode: true))
     }
 
     func testTheClonedLauncherRuns() throws {
