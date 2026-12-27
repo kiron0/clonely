@@ -21,6 +21,14 @@
   </a>
 </p>
 
+<p align="center">
+  <a href="https://clonely.kiron.dev"><img src="Support/Screenshots/film.webp" width="100%" alt="A short clip from the Clonely film: one app window stretches, splits into a Home account and a Work account, and the two halves become the Clonely logo" /></a>
+</p>
+
+<p align="center">
+  <b>Run an app twice.</b> Watch the 50-second film on the <a href="https://clonely.kiron.dev">website</a>.
+</p>
+
 ---
 
 <p align="center">
