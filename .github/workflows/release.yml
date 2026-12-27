@@ -1,0 +1,175 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: macos-26
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Resolve Version & Tag
+        id: meta
+        shell: bash
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Releases are made from main." >&2
+            exit 1
+          fi
+          VERSION=$(awk -F'"' '/"version"/ { print $4; exit }' package.json)
+          TAG="v$VERSION"
+          if git rev-parse --verify --quiet "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists. Bump package.json first." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to Replace an Existing Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "::error::Release ${{ steps.meta.outputs.tag }} already exists. Bump the version instead."
+            exit 1
+          fi
+
+      - name: Select Xcode Version
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -n 1)
+          fi
+          if [ -z "$XCODE_APP" ]; then
+            XCODE_APP="/Applications/Xcode.app"
+          fi
+          echo "Selected: $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          echo "DEVELOPER_DIR=$XCODE_APP/Contents/Developer" >> "$GITHUB_ENV"
+
+      - name: Run Regression Tests
+        run: ./Scripts/test.sh regression
+
+      - name: Import Signing Certificate
+        shell: bash
+        env:
+          CERT_P12: ${{ secrets.MACOS_SIGNING_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_SIGNING_CERT_PASSWORD }}
+          CERT_NAME: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CERT_P12}" ]; then
+            echo "No signing certificate configured; building with the stable ad-hoc requirement."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          security create-keychain -p "" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "" "$KEYCHAIN"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          NAME="${CERT_NAME:-Clonely Code Signing}"
+          HASH="$(security find-identity -p codesigning "$KEYCHAIN" | awk -v n="\"$NAME\"" 'index($0, n) {print $2; exit}')"
+          if [ -z "$HASH" ]; then
+            security find-identity -p codesigning "$KEYCHAIN"
+            echo "::error::Signing identity \"$NAME\" was not found in the imported certificate."
+            exit 1
+          fi
+          echo "CLONELY_CODESIGN_IDENTITY=$HASH" >> "$GITHUB_ENV"
+
+      - name: Build and Bundle App
+        run: ./Scripts/build.sh
+
+      - name: Check the Signature
+        shell: bash
+        run: |
+          codesign -dvv .build/Clonely.app 2>&1 | grep -E "^(Authority|Signature|TeamIdentifier|Identifier)" || true
+          codesign -dr - .build/Clonely.app 2>&1 | tail -1
+          codesign --verify --strict --deep .build/Clonely.app
+          if [ -n "${CLONELY_CODESIGN_IDENTITY:-}" ] && codesign -dvv .build/Clonely.app 2>&1 | grep -q "Signature=adhoc"; then
+            echo "::error::A signing certificate is configured, but the app was signed ad hoc."
+            exit 1
+          fi
+
+      - name: Remove Signing Keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+
+      - name: Create DMG Installer
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          echo "Packaging Clonely-${TAG}.dmg..."
+          ./Scripts/make-dmg.sh .build/Clonely.app ".build/Clonely-${TAG}.dmg"
+
+      - name: Create ZIP Archive
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          echo "Packaging Clonely-${TAG}.zip..."
+          ditto -c -k --sequesterRsrc --keepParent .build/Clonely.app ".build/Clonely-${TAG}.zip"
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          awk -v version="$VERSION" '
+            $0 == "## " version { found=1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-changes.md || true
+
+          cat > release-notes.md <<EOF
+          ## What's Changed
+
+          EOF
+
+          if [ -s release-changes.md ]; then
+            cat release-changes.md >> release-notes.md
+          else
+            echo "See commit history for changes included in this version." >> release-notes.md
+          fi
+
+          cat >> release-notes.md <<EOF
+
+          ## Install
+
+          1. Download \`Clonely-${{ steps.meta.outputs.tag }}.dmg\` (or \`.zip\`) from Assets below.
+          2. Open the disk image and drag **Clonely** to your \`/Applications\` folder. The zip contains the same app if you prefer archives.
+
+          One download works on both Apple silicon and Intel Macs, with macOS 13 or later.
+
+          Or in Terminal: \`curl -fsSL https://clonely.kiron.dev/install | bash\`
+
+          Already using Clonely? Run the same command to update. Your clones and their data stay as they are.
+
+          **Full changelog:** https://github.com/${{ github.repository }}/commits/${{ steps.meta.outputs.tag }}
+          EOF
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          FLAGS=(--title "$TAG" --target "$GITHUB_SHA" --notes-file release-notes.md)
+          if [[ "$VERSION" == *-* ]]; then FLAGS+=(--prerelease); fi
+          gh release create "$TAG" ".build/Clonely-$TAG.dmg" ".build/Clonely-$TAG.zip" "${FLAGS[@]}"

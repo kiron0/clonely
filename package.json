@@ -1,0 +1,19 @@
+{
+  "name": "clonely-macos-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Build, install, and launch the native Clonely macOS app.",
+  "scripts": {
+    "build": "./Scripts/build.sh",
+    "test": "./Scripts/test.sh regression",
+    "test:integration": "./Scripts/test.sh integration",
+    "clean": "swift package clean && rm -rf .build/Clonely.app .build/*.dmg",
+    "install": "npm run build && mkdir -p \"$HOME/Applications\" && ditto .build/Clonely.app \"$HOME/Applications/Clonely.app\"",
+    "open": "open \"$HOME/Applications/Clonely.app\"",
+    "ship": "./Scripts/ship.sh",
+    "bump": "./Scripts/bump-version.sh",
+    "start": "npm run ship",
+    "icon": "swift Scripts/export-clonely-artwork.swift",
+    "dmg:background": "swift Scripts/make-dmg-background.swift"
+  }
+}

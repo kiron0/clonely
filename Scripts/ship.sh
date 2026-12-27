@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+APP_NAME="Clonely"
+BUNDLE_DIR="$ROOT_DIR/.build/$APP_NAME.app"
+DEST_APP="/Applications/$APP_NAME.app"
+ALT_DEST_APP="$HOME/Applications/$APP_NAME.app"
+
+cd "$ROOT_DIR"
+
+echo "🧪 [1/5] Testing..."
+TEST_LOG="$(mktemp)"
+trap 'rm -f "$TEST_LOG"' EXIT
+"$SCRIPT_DIR/test.sh" regression | tee "$TEST_LOG"
+if ! grep -qE "Executed [1-9][0-9]* tests?, with 0 failures" "$TEST_LOG"; then
+  echo "❌ No passing test run found. Aborting ship."
+  exit 1
+fi
+
+echo "📦 [2/5] Bundling..."
+"$SCRIPT_DIR/build.sh"
+
+echo "🛑 [3/5] Quitting Clonely..."
+pkill -x "$APP_NAME" 2>/dev/null || true
+sleep 0.5
+
+echo "🚚 [4/5] Installing..."
+TARGET_DEST="$DEST_APP"
+if [ -w "/Applications" ]; then
+    rm -rf "$DEST_APP"
+    ditto "$BUNDLE_DIR" "$DEST_APP"
+    TARGET_DEST="$DEST_APP"
+else
+    mkdir -p "$HOME/Applications"
+    rm -rf "$ALT_DEST_APP"
+    ditto "$BUNDLE_DIR" "$ALT_DEST_APP"
+    TARGET_DEST="$ALT_DEST_APP"
+fi
+echo "✅ Installed to $TARGET_DEST"
+
+echo "🚀 [5/5] Launching $TARGET_DEST..."
+open -g "$TARGET_DEST"
+
+echo "✨ Clonely successfully tested, bundled, installed, and launched!"
