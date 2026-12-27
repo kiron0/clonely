@@ -41,7 +41,8 @@ struct NewCloneView: View {
 
     private var notes: String? {
         guard let choice, choice.isSupported, let id = choice.applicationID else { return nil }
-        return AppNotes.lines(for: choice.url, applicationID: id).joined(separator: "\n")
+        let lines = AppNotes.lines(for: choice.url, applicationID: id)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private var chosenFirstApp: URL? {

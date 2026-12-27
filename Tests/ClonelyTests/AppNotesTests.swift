@@ -20,14 +20,41 @@ final class AppNotesTests: BundleTestCase {
         XCTAssertTrue(discord.contains("Dock"))
     }
 
-    func testEveryAppMentionsPasskeysOnceAndLast() throws {
-        for id in ["com.anthropic.claudefordesktop", "com.microsoft.VSCode", "com.openai.codex", DiscordLauncher.bundleID, "com.x.plain"] {
-            let lines = try notes(id)
-            XCTAssertEqual(lines.filter { $0.contains("Passkeys") }, [lines.last], id)
-            XCTAssertLessThanOrEqual(lines.count, 4, id)
-            for line in lines { XCTAssertTrue(line.hasSuffix("."), line) }
+    private func sign(_ app: URL, _ rights: [String: Any]) throws {
+        let program = app.appending(path: "Contents/MacOS/" + app.deletingPathExtension().lastPathComponent)
+        try files.removeItem(at: program)
+        try files.copyItem(at: URL(fileURLWithPath: "/bin/ls"), to: program)
+        let file = tmp.appending(path: UUID().uuidString + ".plist")
+        try PropertyListSerialization.data(fromPropertyList: rights, format: .xml, options: 0).write(to: file)
+        XCTAssertEqual(try SystemTool("/usr/bin/codesign", arguments: ["--sign", "-", "--force", "--entitlements", file.path, app.path]).status, 0)
+    }
+
+    func testSignInLimitsComeFromWhatTheAppItselfUses() throws {
+        let app = try example("Orchid")
+        func lines(_ id: String = "test.clonely.orchid") -> [String] { AppNotes.lines(for: app, applicationID: id) }
+        XCTAssertEqual(lines(), [])
+        let passkeys = ["com.apple.developer.associated-domains": ["applinks:x.com", "webcredentials:x.com"]]
+        try sign(app, passkeys)
+        XCTAssertEqual(lines(), ["Passkeys don\u{2019}t work in a clone. Sign in another way."])
+        try sign(app, ["keychain-access-groups": ["T.com.x.webauthn", "T.com.microsoft.workplacejoin"]])
+        XCTAssertEqual(lines(), ["Passkeys and Microsoft work sign-in don\u{2019}t work in a clone. Sign in another way."])
+        try sign(app, ["keychain-access-groups": ["T.com.microsoft.workplacejoin"]])
+        XCTAssertEqual(lines(), ["Microsoft work sign-in doesn\u{2019}t work in a clone. Sign in another way."])
+        try sign(app, ["com.apple.developer.associated-domains": ["applinks:x.com"]])
+        XCTAssertEqual(lines(), [])
+        try sign(app, passkeys)
+        XCTAssertFalse(lines(DiscordLauncher.bundleID).joined().contains("Passkeys"))
+    }
+
+    func testHelpersThatNeedTheMakerAreNamed() throws {
+        let app = try example("Orchid")
+        for (name, rights) in [("Orchid Voice", ["com.apple.security.application-groups": ["T.group"]]), ("Orchid Plain", ["com.apple.security.network.client": true])] as [(String, [String: Any])] {
+            let folder = app.appending(path: "Contents/Resources")
+            try TestBundles.directory(folder)
+            try sign(try TestBundles.createSampleBundle(named: name, applicationID: "test." + UUID().uuidString, electron: false, in: folder), rights)
         }
-        XCTAssertEqual(try notes("com.x.plain").count, 1)
+        XCTAssertEqual(AppNotes.lines(for: app, applicationID: "test.clonely.orchid"), ["Orchid Voice may not work in a clone."])
+        XCTAssertFalse(AppNotes.lines(for: app, applicationID: "com.openai.codex").joined().contains("Orchid Voice"))
     }
 
     func testOnlyDiscordNeedsItsOwnDownload() {

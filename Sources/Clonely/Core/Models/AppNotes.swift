@@ -2,7 +2,24 @@ import Foundation
 
 public enum AppNotes {
     public static func lines(for app: URL, applicationID id: String) -> [String] {
-        specific(to: app, id) + ["Passkeys don\u{2019}t work in a clone. Sign in another way."]
+        let known = specific(to: app, id)
+        guard id != DiscordLauncher.bundleID else { return known }
+        let rights = SignedRights(app)
+        let hasOwnNotes = [ClaudeCode.bundleID, "com.openai.codex"].contains(id)
+        return known + (hasOwnNotes ? [] : helperNote(rights.helpers)) + signInNote(rights)
+    }
+
+    private static func helperNote(_ names: [String]) -> [String] {
+        names.isEmpty ? [] : ["\(Changelog.joinedTitles(names)) may not work in a clone."]
+    }
+
+    private static func signInNote(_ rights: SignedRights) -> [String] {
+        switch (rights.usesPasskeys, rights.usesWorkSignIn) {
+        case (true, true): return ["Passkeys and Microsoft work sign-in don\u{2019}t work in a clone. Sign in another way."]
+        case (true, false): return ["Passkeys don\u{2019}t work in a clone. Sign in another way."]
+        case (false, true): return ["Microsoft work sign-in doesn\u{2019}t work in a clone. Sign in another way."]
+        case (false, false): return []
+        }
     }
 
     public static func sharesFiles(applicationID id: String) -> Bool { id != DiscordLauncher.bundleID }
