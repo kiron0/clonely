@@ -15,9 +15,10 @@ public enum SourceInspectionError: PlainError, Equatable {
     case unreadableMetadata, requiredField(String)
     case alreadyClone(String), unsupportedRuntime(String)
     case notYetOpened(String)
-    case unsupportedDiscord
+    case unsupportedDiscord, olderDiscord
     case iPadApp(String)
-    case appStore(String)
+    case appStore(String), nativeAppStore(String)
+    case browser(String)
     case sharesData(String)
 
     public var explanation: String {
@@ -25,15 +26,21 @@ public enum SourceInspectionError: PlainError, Equatable {
         case .unreadableMetadata, .requiredField:
             return "This app looks damaged or incomplete. Download it again, then try again."
         case .unsupportedRuntime(let name):
-            return "\(name) can\u{2019}t be cloned. It has no way to keep a second sign-in apart from the first."
+            return "\(name) can\u{2019}t be cloned. Clonely doesn\u{2019}t support this kind of app yet."
         case .unsupportedDiscord:
             return "Clonely doesn\u{2019}t support this version of Discord. Update Discord and Clonely, then try again."
+        case .olderDiscord:
+            return "This is Discord\u{2019}s older Mac app, and its own updates don\u{2019}t replace it. Download Discord again from its website, put it in your Applications folder in place of this one, open it once, then try again."
         case .alreadyClone(let name):
             return "This is already a clone made by Clonely. Choose the original \(name) instead."
         case .iPadApp(let name):
             return "\(name) is an iPad app, and those can\u{2019}t be cloned."
         case .appStore(let name):
             return "This \(name) came from the App Store, and macOS blocks clones of App Store apps. Download \(name) from its website instead."
+        case .nativeAppStore(let name):
+            return "\(name) came from the App Store, and macOS blocks clones of App Store apps."
+        case .browser(let name):
+            return "Clonely doesn\u{2019}t support \(name). For a second account, add a profile in \(name)."
         case .sharesData(let name):
             return "\(name) can\u{2019}t be cloned. It keeps some of its data where every copy can reach it, so a clone would change the original\u{2019}s data too."
         case .notYetOpened(let name):
@@ -43,6 +50,16 @@ public enum SourceInspectionError: PlainError, Equatable {
 }
 
 public enum SourceInspection {
+    private static let browsers: Set<String> = [
+        "com.google.chrome", "com.microsoft.edgemac", "com.brave.browser", "com.vivaldi.vivaldi", "org.mozilla.firefox",
+    ]
+
+    private static func isBrowser(_ identifier: String) -> Bool {
+        let name = identifier.lowercased()
+        let channel = [".beta", ".dev", ".canary", ".nightly"].first(where: name.hasSuffix) ?? ""
+        return browsers.contains(String(name.dropLast(channel.count)))
+    }
+
     public static func containsElectron(_ location: URL) -> Bool {
         let packages = location.appending(path: "Contents/Frameworks")
         let manager = FileManager.default
@@ -65,9 +82,12 @@ public enum SourceInspection {
             throw Failure.alreadyClone(parent.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent } ?? title)
         }
         if info["CFBundleIdentifier"] as? String == DiscordLauncher.bundleID {
-            guard DiscordLauncher.recognizes(location, metadata: info) else { throw Failure.unsupportedDiscord }
+            guard DiscordLauncher.recognizes(location, metadata: info) else {
+                throw containsElectron(location) ? Failure.olderDiscord : .unsupportedDiscord
+            }
         } else if !containsElectron(location) {
-            throw Failure.unsupportedRuntime(title)
+            if contains("Contents/_MASReceipt/receipt") { throw Failure.nativeAppStore(title) }
+            throw isBrowser(info["CFBundleIdentifier"] as? String ?? "") ? Failure.browser(title) : .unsupportedRuntime(title)
         }
         func required(_ field: String) throws -> String {
             guard let value = info[field] as? String, !value.isEmpty else { throw Failure.requiredField(field) }

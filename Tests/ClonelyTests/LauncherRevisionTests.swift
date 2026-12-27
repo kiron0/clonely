@@ -3,7 +3,7 @@ import XCTest
 @testable import ClonelyKit
 
 final class LauncherRevisionTests: BundleTestCase {
-    private let reviewed = "d5e666e7bb4b6f40c0b8d9d370720315ba44341a063df15a05dde91347298382"
+    private let reviewed = "da2ed102c0a556a989e4c24001c1ebe68d683914053bb66d803cf17119e6a9d4"
 
     func testEmbeddedLauncherSourcesHaveBeenReviewed() throws {
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../..").standardizedFileURL

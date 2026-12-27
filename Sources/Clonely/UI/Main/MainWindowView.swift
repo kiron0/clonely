@@ -38,6 +38,7 @@ struct MainWindowView: View {
         .tint(Palette.accent)
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
         .dropDestination(for: URL.self) { urls, _ in
+            guard !state.hasDialog else { return false }
             if let backup = urls.first(where: { $0.pathExtension == CloneBackup.fileExtension }) {
                 state.requestRestore(from: backup)
                 return true
@@ -45,7 +46,7 @@ struct MainWindowView: View {
             guard let app = urls.first(where: { $0.pathExtension == "app" }) else { return false }
             state.requestNewClone(from: app)
             return true
-        } isTargeted: { isDropTargeted = $0 }
+        } isTargeted: { isDropTargeted = $0 && !state.hasDialog }
         .task { await state.loadSupportedApps() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             state.reloadLibrary()

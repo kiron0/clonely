@@ -86,7 +86,11 @@ public enum CloneStore {
                 catch { throw CloneStoreError.trashFailed(path.lastPathComponent) }
             }
         }
-        try discardIfPresent(item.installedBundle)
+        do { try KeptData.remember(item) } catch { PlainLanguage.record(error) }
+        do { try discardIfPresent(item.installedBundle) } catch {
+            KeptData.forget(item)
+            throw error
+        }
         AppRegistry.forget([item.installedBundle])
         if erase {
             let folder = item.browserData.deletingLastPathComponent()

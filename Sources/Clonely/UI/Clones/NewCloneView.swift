@@ -260,7 +260,9 @@ struct NewCloneView: View {
             pick(found)
         } else {
             choice = nil
-            problem = "This is already a clone. Choose the original app instead."
+            let isClonely = Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier
+            problem = isClonely ? "Clonely can\u{2019}t clone itself. Choose another app."
+                : "This is already a clone. Choose the original app instead."
         }
     }
 

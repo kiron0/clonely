@@ -54,6 +54,7 @@ final class MainViewModel: ObservableObject {
     @Published private(set) var damaged: Set<String> = []
     @Published private(set) var leftovers: [URL] = []
     @Published private(set) var leftoverSize: Int64 = 0
+    @Published private(set) var unclaimedData: [URL] = []
     @Published var confirmation: Confirmation?
     @Published var transfer: TransferRequest?
     @Published var newCloneRequest: NewCloneRequest?
@@ -291,16 +292,22 @@ final class MainViewModel: ObservableObject {
     func measureLeftovers() async {
         let known = clones
         let home = userHome
-        let found = await Task.detached(priority: .utility) { () -> ([URL], Int64) in
-            let folders = CloneStore.leftoverData(userHome: home, clones: known)
-            return (folders, folders.reduce(0) { $0 + CloneStore.size(ofFolder: $1) })
+        let found = await Task.detached(priority: .utility) { () -> (Leftovers, Int64) in
+            let data = Leftovers.find(userHome: home, clones: known) { CloneRuntime.isInUse(profileKey: $0, userHome: home) }
+            return (data, data.deletable.reduce(0) { $0 + CloneStore.size(ofFolder: $1) })
         }.value
-        leftovers = found.0
+        leftovers = found.0.deletable
+        unclaimedData = found.0.unclaimed
         leftoverSize = found.1
     }
 
+    func revealUnclaimedData() { NSWorkspace.shared.activateFileViewerSelecting(unclaimedData) }
+
     func discardLeftovers() {
-        let current = Set(CloneStore.leftoverData(userHome: userHome, clones: CloneStore.discoverProfiles(installFolder: installFolder, userHome: userHome)))
+        let library = CloneStore.discoverProfiles(installFolder: installFolder, userHome: userHome)
+        let current = Set(Leftovers.find(userHome: userHome, clones: library) {
+            CloneRuntime.isInUse(profileKey: $0, userHome: userHome)
+        }.deletable)
         do {
             for folder in leftovers where current.contains(folder) {
                 try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
@@ -460,7 +467,8 @@ final class MainViewModel: ObservableObject {
             let generator = try generator()
             let (root, output) = (dataFolder.appendingPathComponent(profileKey), installFolder)
             try await Task.detached(priority: .userInitiated) {
-                try Self.install(data: clone.browserData.deletingLastPathComponent(), at: root, sourceID: clone.sourceID) {
+                try Self.install(data: clone.browserData.deletingLastPathComponent(), at: root, sourceID: clone.sourceID,
+                                 formerFolder: clone.browserData.deletingLastPathComponent().path) {
                     guard !CloneRuntime.hasLiveProcess(clone) else { throw CloneTransferError.openedMeanwhile(clone.name) }
                     _ = try generator.installCopy(spec, artwork: CloneTransfer.icon(of: clone), in: output)
                 }
@@ -523,7 +531,8 @@ final class MainViewModel: ObservableObject {
                     let name = CloneNaming.available(manifest.name, existing: names)
                     let profileKey = ProfileKey.allocate(for: name, clones: existing, userHome: home)
                     let spec = CloneSpec(name: name, profileKey: profileKey, originalApp: try SourceInspection.readSource(app))
-                    try Self.install(data: backup.contents, at: work.appendingPathComponent(profileKey), sourceID: manifest.appBundleID) {
+                    try Self.install(data: backup.contents, at: work.appendingPathComponent(profileKey), sourceID: manifest.appBundleID,
+                                     formerFolder: manifest.folder) {
                         _ = try generator.installCopy(spec, artwork: backup.icon, in: output)
                     }
                     return profileKey
@@ -536,9 +545,11 @@ final class MainViewModel: ObservableObject {
         }
     }
 
-    nonisolated private static func install(data: URL, at root: URL, sourceID: String, thenBuild build: () throws -> Void) throws {
+    nonisolated private static func install(data: URL, at root: URL, sourceID: String, formerFolder: String?,
+                                            thenBuild build: () throws -> Void) throws {
         do {
             try CloneTransfer.copyData(from: data, to: root, sourceID: sourceID)
+            if let formerFolder { try CloneTransfer.redirectPaths(in: root, from: formerFolder) }
             try build()
         } catch {
             try? FileManager.default.removeItem(at: root)
@@ -654,24 +665,27 @@ final class MainViewModel: ObservableObject {
     }
 
     func requestDelete(_ clone: Clone) {
+        guard !hasDialog else { return }
         if requireClosedProfile(.removeProfile(clone)) { removalCandidate = clone }
     }
 
     func requestDuplicate(_ clone: Clone) {
+        guard !hasDialog else { return }
         if requireClosedProfile(.duplicate(clone)) { transfer = TransferRequest(kind: .duplicate(clone)) }
     }
 
     func requestBackup(_ clone: Clone) {
+        guard !hasDialog else { return }
         if requireClosedProfile(.backUp(clone)) { transfer = TransferRequest(kind: .backUp(clone)) }
     }
 
     func requestRestore(from file: URL? = nil) {
-        guard !isProcessing, let file = file ?? BackupPanel.chooseFile() else { return }
+        guard !isProcessing, !hasDialog, let file = file ?? BackupPanel.chooseFile() else { return }
         transfer = TransferRequest(kind: .restore(file))
     }
 
     func requestNewClone(from sourceURL: URL? = nil) {
-        guard !isProcessing else { return }
+        guard !isProcessing, !hasDialog else { return }
         newCloneRequest = NewCloneRequest(sourceURL: sourceURL, isFirst: clones.isEmpty)
     }
 
@@ -721,15 +735,10 @@ final class MainViewModel: ObservableObject {
                 PlainLanguage.explain(error, otherwise: "macOS asks before it changes which app opens a link. Try again and choose Allow."))
     }
 
-    private func rememberData(of clone: Clone) {
-        do { try KeptData.remember(clone) } catch { PlainLanguage.record(error) }
-    }
-
     func confirmRemoval(_ clone: Clone, removeProfile: Bool) {
         guard requireClosedProfile(.removeProfile(clone)) else { return }
         do {
             try CloneStore.trashInstallation(clone, removeProfile: removeProfile)
-            if !removeProfile { rememberData(of: clone) }
         } catch {
             present("\(clone.name) wasn\u{2019}t fully deleted", PlainLanguage.explain(error), about: clone)
         }

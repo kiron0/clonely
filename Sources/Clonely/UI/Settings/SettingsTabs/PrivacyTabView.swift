@@ -18,6 +18,11 @@ struct PrivacyTabView: View {
         return "\(state.leftovers.count == 1 ? "1 folder" : "\(state.leftovers.count) folders"), \(size). It may still contain signed-in accounts. A new clone with the same app and name can use it."
     }
 
+    private var unclaimedText: String {
+        let names = Changelog.joinedTitles(state.unclaimedData.map(\.lastPathComponent))
+        return "Clonely has data for \(names), but can\u{2019}t find the clone. If you moved it, put it back in \(state.installFolder.path)."
+    }
+
     var body: some View {
         SettingsSection(title: "Privacy") {
             SettingsRow(title: "Network", detail: "Clonely has no account, tracking or analytics. It only asks GitHub for new versions, and you can turn that off in About.") { EmptyView() }
@@ -37,6 +42,13 @@ struct PrivacyTabView: View {
                 Button("Delete\u{2026}", action: askToDiscard)
                     .buttonStyle(PillButtonStyle(kind: .danger, isCompact: true))
                     .disabled(state.leftovers.isEmpty)
+            }
+            if !state.unclaimedData.isEmpty {
+                SettingsDivider()
+                SettingsRow(title: "Clone not found", detail: unclaimedText) {
+                    Button("Show") { state.revealUnclaimedData() }
+                        .buttonStyle(PillButtonStyle(kind: .secondary, isCompact: true))
+                }
             }
         }
         SettingsSection(title: "Care") {

@@ -68,4 +68,60 @@ final class KeptDataTests: BundleTestCase {
         try CloneTransfer.copyData(from: root.appending(path: key), to: copy)
         XCTAssertEqual(try files.contentsOfDirectory(atPath: copy.path), ["data"])
     }
+
+    func testOnlyDataFromDeletedClonesCanBeDeleted() throws {
+        let deleted = try deleteKeepingData("Studio")
+        let moved = try install(try XCTUnwrap(self.source("Orchid")), label: "Moved", key: "moved")
+        try CloneData.prepare(root.appending(path: "moved/data"))
+        let folder = output.appending(path: "Work")
+        try TestBundles.directory(folder)
+        try files.moveItem(at: moved, to: folder.appending(path: moved.lastPathComponent))
+        let found = Leftovers.find(userHome: tmp.path, clones: library) { _ in false }
+        XCTAssertEqual(found.deletable.map(\.lastPathComponent), [deleted])
+        XCTAssertEqual(found.unclaimed.map(\.lastPathComponent), ["moved"])
+    }
+
+    func testDataInUseIsNeverDeletableEvenWithARecord() throws {
+        let key = try deleteKeepingData("Studio")
+        let found = Leftovers.find(userHome: tmp.path, clones: library) { $0 == key }
+        XCTAssertEqual(found.deletable, [])
+        XCTAssertEqual(found.unclaimed.map(\.lastPathComponent), [key])
+    }
+
+    func testACloneOutsideTheApplicationsFolderIsStillInUse() throws {
+        let key = "moved-" + UUID().uuidString.lowercased()
+        XCTAssertFalse(CloneRuntime.isInUse(profileKey: key, userHome: tmp.path))
+        let app = try install(example(), label: "Moved", key: key)
+        XCTAssertTrue(CloneRuntime.owns(app, profileKey: key))
+        XCTAssertFalse(CloneRuntime.owns(app, profileKey: "other"))
+        let trash = tmp.appending(path: ".Trash")
+        try TestBundles.directory(trash)
+        let discarded = trash.appending(path: app.lastPathComponent)
+        try files.moveItem(at: app, to: discarded)
+        XCTAssertFalse(CloneRuntime.owns(discarded, profileKey: key))
+    }
+
+    func testDataLeftByAHalfFailedDeleteCanBeUsedAgain() throws {
+        _ = try install(example())
+        let clone = try XCTUnwrap(library.first)
+        try CloneData.prepare(clone.browserData)
+        XCTAssertThrowsError(try CloneStore.trashInstallation(clone, removeProfile: true) { item in
+            guard item.pathExtension == "app" else { throw CocoaError(.fileWriteNoPermission) }
+            try self.files.removeItem(at: item)
+        })
+        XCTAssertEqual(available().map(\.profileKey), ["studio"])
+    }
+
+    func testAFailedDeleteLeavesNoRecordOnALivingClone() throws {
+        _ = try install(example())
+        let clone = try XCTUnwrap(library.first)
+        try CloneData.prepare(clone.browserData)
+        XCTAssertThrowsError(try CloneStore.trashInstallation(clone, removeProfile: false) { _ in throw CocoaError(.fileWriteNoPermission) })
+        XCTAssertEqual(try files.contentsOfDirectory(atPath: root.appending(path: "studio").path), ["data"])
+    }
+
+    private func source(_ name: String) -> URL? {
+        let app = tmp.appending(path: name + ".app")
+        return files.fileExists(atPath: app.path) ? app : nil
+    }
 }

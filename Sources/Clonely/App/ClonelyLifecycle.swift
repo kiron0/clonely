@@ -113,7 +113,7 @@ final class ClonelyLifecycle: NSObject, NSApplicationDelegate {
         guard let backup = urls.first(where: { $0.pathExtension == CloneBackup.fileExtension }) else { return }
         showMainWindow()
         Task {
-            while state.isProcessing { try? await Task.sleep(nanoseconds: 100_000_000) }
+            while state.isProcessing || state.hasDialog { try? await Task.sleep(nanoseconds: 100_000_000) }
             state.requestRestore(from: backup)
         }
     }

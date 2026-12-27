@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.1
+
+### Changed
+
+- **Sign-in links**: Settings and each clone’s page now explain that a browser sign-in returns to the copy you used last. Finish it before you switch. Discord links are left to macOS.
+- **Discord**: A Discord clone’s page now says that the Dock may show Discord’s own name and icon. Each clone downloads its own copy of Discord, about 2 GB.
+- **App updates**: Clones follow the original app, except with Discord. Clonely refreshes only Discord’s launcher, and new versions come from Discord. A Discord clone’s page now says so.
+
+### Fixed
+
+- **Moved clones**: If you move a clone out of your Applications folder, Clonely no longer lists its data as left over from a deleted clone. Settings now shows it under “Clone not found”.
+- **Duplicates and backups**: Copies of Claude and ChatGPT clones keep their linked files, such as plugin skills, and their settings point to their own folder. Make a new backup to include this.
+- **Open dialogs**: Pressing ⌘N or dropping an app no longer replaces a dialog you’re filling in.
+- **Menu commands**: New Clone, Duplicate, Back Up and Delete now open the Clonely window if it’s closed.
+- **Apps that can’t be cloned**: Clonely gives the right reason for browsers and App Store apps, and suggests a browser profile for a second account.
+- **Older Discord app**: Clonely now recognizes Discord’s older Mac app and tells you to download Discord again from its website, because updating it doesn’t help.
+- **Unfinished deletes**: If a clone’s data can’t be moved to the Trash, you can use that data again in a new clone.
+- **Clonely itself**: Dropping Clonely onto its own window now explains that it can’t clone itself.
+
 ## 1.0.0
 
 ### Initial release

@@ -42,13 +42,13 @@
 
 - Stay signed in to two or more accounts of the same app, side by side.
 - Use the stable Discord desktop app with separate profiles. Allow about 2 GB per clone for Discord’s downloads.
-- Give each clone its own name and icon: the original, a badge with a letter such as W or P, or your own image.
+- Give each clone its own name and icon: the original, a badge with a letter such as W or P, or your own image. With Discord, the Dock may show Discord’s own name and icon.
 - Open, show and quit clones from the overview, the menu bar panel or a keyboard shortcut.
 - Pick a light or dark theme, a background, and how Clonely starts.
 - Clone another supported app in one click, or drop it onto the window.
-- Get sign-in links back in the app that started them.
-- Keep clones up to date with the original app; each one updates when it opens.
-- Share the app’s files with the original on disk, thanks to APFS cloning. A clone’s own data grows as you use it.
+- Get browser sign-ins back in the copy you used last. Discord links are left to macOS.
+- Keep clones up to date with the original app; each one updates when it opens. Discord clones get new versions from Discord instead.
+- Share the app’s files with the original on disk, thanks to APFS cloning. Only Discord downloads its own copy. A clone’s own data grows as you use it.
 - Delete a clone with or without its data. Everything goes to the Trash.
 - Optional: duplicate a clone, or back it up to one password-protected file.
 

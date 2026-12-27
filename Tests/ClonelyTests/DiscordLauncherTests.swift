@@ -112,8 +112,16 @@ final class DiscordLauncherTests: BundleTestCase {
     }
 
     func testUnknownDiscordVersionsAreNotClonedAndSayWhy() throws {
-        let older = try TestBundles.createSampleBundle(named: "Discord", applicationID: DiscordLauncher.bundleID, electron: true, in: tmp)
+        let folder = tmp.appending(path: "Older")
+        try TestBundles.directory(folder)
+        let older = try TestBundles.createSampleBundle(named: "Discord", applicationID: DiscordLauncher.bundleID, electron: true, in: folder)
         XCTAssertThrowsError(try SourceInspection.readSource(older)) {
+            XCTAssertEqual($0 as? SourceInspectionError, .olderDiscord)
+            XCTAssertTrue(PlainLanguage.explain($0).contains("Download Discord again"))
+        }
+        let unknown = try sample()
+        try Data("format = 2".utf8).write(to: unknown.appending(path: "Contents/Resources/launcher.conf"))
+        XCTAssertThrowsError(try SourceInspection.readSource(unknown)) {
             XCTAssertEqual($0 as? SourceInspectionError, .unsupportedDiscord)
             XCTAssertTrue(PlainLanguage.explain($0).contains("Update Discord"))
         }
