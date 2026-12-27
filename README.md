@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <b>Run an app twice.</b> Watch the 50-second film on the <a href="https://clonely.kiron.dev">website</a>.
+  <b>Run an app twice.</b> Watch the one-minute film on the <a href="https://clonely.kiron.dev">website</a>.
 </p>
 
 ---
@@ -48,7 +48,7 @@
 - Clone another supported app in one click, or drop it onto the window.
 - Get sign-in links back in the app that started them.
 - Keep clones up to date with the original app; each one updates when it opens.
-- Use almost no extra disk space for the app itself, thanks to APFS cloning.
+- Share the app’s files with the original on disk, thanks to APFS cloning. A clone’s own data grows as you use it.
 - Delete a clone with or without its data. Everything goes to the Trash.
 - Optional: duplicate a clone, or back it up to one password-protected file.
 
