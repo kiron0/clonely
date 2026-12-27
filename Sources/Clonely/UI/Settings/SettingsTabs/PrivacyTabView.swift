@@ -53,14 +53,14 @@ struct PrivacyTabView: View {
         }
         SettingsSection(title: "Care") {
             SettingsRow(title: "Check every clone", detail: result ?? "Looks for clones that macOS would refuse to open") {
-                if isChecking { ProgressView().controlSize(.small) }
+                if isChecking { Spinner() }
                 Button("Check", action: findUnusedProfiles)
                     .buttonStyle(PillButtonStyle(kind: .secondary, isCompact: true))
                     .disabled(isChecking || state.isProcessing)
             }
             SettingsDivider()
             SettingsRow(title: "Redraw badges", detail: redrawResult ?? "Use this after you change your Mac\u{2019}s icon style. Each badge is drawn again on the current icon.") {
-                if isRedrawing { ProgressView().controlSize(.small) }
+                if isRedrawing { Spinner() }
                 Button("Redraw", action: redraw)
                     .buttonStyle(PillButtonStyle(kind: .secondary, isCompact: true))
                     .disabled(isRedrawing || state.isProcessing)

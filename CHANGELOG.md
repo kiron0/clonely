@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **Menus**: Sorting, right-click and quick panel menus now match the rest of Clonely. They work with the arrow keys, typing and Esc.
+- **Update check**: Check for Updates now shows its progress and result in a dialog.
 - **Sign-in links**: Settings and each clone’s page now explain that a browser sign-in returns to the copy you used last. Finish it before you switch. Discord links are left to macOS.
 - **Discord**: A Discord clone’s page now says that the Dock may show Discord’s own name and icon. Each clone downloads its own copy of Discord, about 2 GB.
 - **App updates**: Clones follow the original app, except with Discord. Clonely refreshes only Discord’s launcher, and new versions come from Discord. A Discord clone’s page now says so.
@@ -12,6 +14,7 @@
 
 - **Moved clones**: If you move a clone out of your Applications folder, Clonely no longer lists its data as left over from a deleted clone. Settings now shows it under “Clone not found”.
 - **Duplicates and backups**: Copies of Claude and ChatGPT clones keep their linked files, such as plugin skills, and their settings point to their own folder. Make a new backup to include this.
+- **Update limit**: Clonely no longer uses the GitHub service that stopped answering when many requests came from one network.
 - **Open dialogs**: Pressing ⌘N or dropping an app no longer replaces a dialog you’re filling in.
 - **Menu commands**: New Clone, Duplicate, Back Up and Delete now open the Clonely window if it’s closed.
 - **Apps that can’t be cloned**: Clonely gives the right reason for browsers and App Store apps, and suggests a browser profile for a second account.

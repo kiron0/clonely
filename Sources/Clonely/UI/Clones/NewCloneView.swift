@@ -118,7 +118,7 @@ struct NewCloneView: View {
         } footer: {
             HStack(spacing: 8) {
                 if state.isProcessing {
-                    ProgressView().controlSize(.small)
+                    Spinner()
                     Text("Creating\u{2026}").font(Typeface.body()).foregroundStyle(Palette.muted)
                 }
                 Spacer()

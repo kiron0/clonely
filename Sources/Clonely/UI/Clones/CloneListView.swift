@@ -40,11 +40,8 @@ struct CloneListView: View {
             }
             .frame(maxWidth: contentWidth < Breakpoint.singleColumn ? .infinity : 280)
             Spacer(minLength: 0)
-            Menu {
-                Picker("Sort by", selection: $order) {
-                    ForEach(CloneOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.inline)
+            MenuButton(title: "Sort by \(order.rawValue.lowercased())", style: PillButtonStyle(kind: .secondary)) {
+                CloneOrder.allCases.map { choice in .choice(choice.rawValue, isSelected: choice == order) { order = choice } }
             } label: {
                 Label {
                     if contentWidth >= Breakpoint.iconOnlyActions { Text("Sort by \(order.rawValue.lowercased())") }
@@ -52,11 +49,6 @@ struct CloneListView: View {
                     ClonelyGlyph(name: .sort, size: 16)
                 }
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(PillButtonStyle(kind: .secondary))
-            .fixedSize()
-            .accessibilityLabel("Sort by \(order.rawValue.lowercased())")
         }
         if visible.isEmpty {
             emptyMessage
@@ -167,6 +159,6 @@ private struct CloneRow: View {
                 .padding(.trailing, 8)
         }
         .rowHighlight(in: Corner.card - 8, inset: 0)
-        .contextMenu { CloneActions(clone: clone) }
+        .clickMenu(clone.name) { state.menu(for: clone) }
     }
 }

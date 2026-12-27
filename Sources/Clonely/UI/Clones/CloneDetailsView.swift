@@ -153,7 +153,7 @@ struct CloneDetailsView: View {
                 if hasChanges {
                     Button("Revert", action: revert).buttonStyle(PillButtonStyle(kind: .quiet))
                 }
-                if state.isProcessing { ProgressView().controlSize(.small) }
+                if state.isProcessing { Spinner() }
             }
         }
         .padding(20)

@@ -275,7 +275,7 @@ private struct TransferForm<Fields: View>: View {
         } footer: {
             HStack(spacing: 8) {
                 if state.isProcessing {
-                    ProgressView().controlSize(.small)
+                    Spinner()
                     Text(progress).font(Typeface.body()).foregroundStyle(Palette.muted)
                 }
                 Spacer()

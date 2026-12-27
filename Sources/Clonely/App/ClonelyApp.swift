@@ -36,8 +36,7 @@ struct ClonelyApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates\u{2026}") {
                     lifecycle.showMainWindow()
-                    state.open(.settings(.about))
-                    Task { await releaseMonitor.requestLatestRelease() }
+                    state.checkForUpdates(with: releaseMonitor)
                 }
             }
             CommandGroup(replacing: .newItem) {

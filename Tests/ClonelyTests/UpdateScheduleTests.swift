@@ -94,4 +94,24 @@ final class UpdateScheduleTests: XCTestCase {
         await next.requestLatestRelease()
         XCTAssertEqual(next.offer?.version, "4")
     }
+
+    func testAskingDuringABackgroundCheckStillShowsAHiddenVersion() async {
+        final class SlowFeed: ReleaseProvider, @unchecked Sendable {
+            var release: CheckedContinuation<Void, Never>?
+            func fetchPublication() async throws -> PublishedRelease {
+                await withCheckedContinuation { release = $0 }
+                return .init(tag: "4", page: URL(string: "https://github.com/kiron0/clonely/releases")!)
+            }
+        }
+        storage.set("4", forKey: "update.dismissedVersion")
+        let feed = SlowFeed()
+        let model = ReleaseMonitor(provider: feed, installed: "3", preferences: storage, clock: { self.time })
+        let background = Task { await model.pollWhenScheduled() }
+        while feed.release == nil { await Task.yield() }
+        XCTAssertEqual(model.lookupState, .checking)
+        await model.requestLatestRelease()
+        feed.release?.resume()
+        await background.value
+        XCTAssertEqual(model.offer?.version, "4")
+    }
 }

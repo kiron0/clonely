@@ -68,24 +68,24 @@ struct MainPopoverView: View {
                 .disabled(state.isProcessing)
                 .help("New clone")
                 .accessibilityLabel("New clone")
-            Menu {
-                Button("Settings\u{2026}") { leave { state.open(.settings(.general)) } }
-                Divider()
-                HelpMenuItems { leave {} }
-                Divider()
-                Button("About Clonely") { leave { state.open(.settings(.about)) } }
-            } label: {
+            MenuButton(title: "Settings and help", style: RoundButtonStyle(), entries: helpMenu) {
                 ClonelyGlyph(name: .more, size: 16)
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(RoundButtonStyle())
-            .fixedSize()
             .help("Settings and help")
-            .accessibilityLabel("Settings and help")
         }
         .padding(.horizontal, 16)
         .frame(height: Self.headerHeight)
+    }
+
+    private func helpMenu() -> [MenuEntry] {
+        let topics = HelpTopic.allCases.map { topic in
+            MenuEntry.action(topic.menuTitle) {
+                if topic.opensWindow { leave {} }
+                topic.open(in: state)
+            }
+        }
+        return [.action("Settings\u{2026}") { leave { state.open(.settings(.general)) } }, .divider] + topics
+            + [.divider, .action("About Clonely") { leave { state.open(.settings(.about)) } }]
     }
 
     private var list: some View {
@@ -258,7 +258,7 @@ private struct PanelRow: View {
             }
         }
         .rowHighlight()
-        .contextMenu { CloneActions(clone: clone, showWindow: showWindow) }
+        .clickMenu(clone.name) { state.menu(for: clone, showWindow: showWindow) }
     }
 }
 

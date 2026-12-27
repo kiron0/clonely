@@ -81,7 +81,7 @@ struct NewCloneButton: View {
     @Environment(\.contentWidth) private var contentWidth
 
     var body: some View {
-        if state.isProcessing { ProgressView().controlSize(.small).accessibilityLabel("Working") }
+        if state.isProcessing { Spinner().accessibilityLabel("Working") }
         Button { state.requestNewClone() } label: {
             if contentWidth < Breakpoint.iconOnlyActions {
                 ClonelyGlyph(name: .plus, size: 16)
@@ -137,7 +137,7 @@ private struct RunningTile: View {
         .rowHighlight(in: Corner.control, inset: 0)
         .background { shape.fill(Palette.surface) }
         .overlay { shape.strokeBorder(Palette.border) }
-        .contextMenu { CloneActions(clone: clone) }
+        .clickMenu(clone.name) { state.menu(for: clone) }
     }
 
     private func requestExit() {
@@ -176,7 +176,7 @@ private struct LaunchTile: View {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(TileButtonStyle())
-        .contextMenu { CloneActions(clone: clone) }
+        .clickMenu(clone.name) { state.menu(for: clone) }
         .help(isOpen ? "Show \(clone.name)" : "Open \(clone.name)")
         .accessibilityLabel(isOpen ? "Show \(clone.name)" : "Open \(clone.name)")
         .accessibilityValue(isOpen ? "Running" : "Not running")

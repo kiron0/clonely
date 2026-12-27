@@ -59,6 +59,7 @@ final class MainViewModel: ObservableObject {
     @Published var transfer: TransferRequest?
     @Published var newCloneRequest: NewCloneRequest?
     @Published var removalCandidate: Clone?
+    @Published var showsUpdateCheck = false
     @Published private(set) var running: Set<String> = []
     @Published private(set) var savedEdits = 0
     @Published private(set) var versionChanges: [String: LaunchPolicy.SourceDelta] = [:]
@@ -127,7 +128,7 @@ final class MainViewModel: ObservableObject {
     }
 
     var hasDialog: Bool {
-        !notices.isEmpty || presentedRelease != nil || newCloneRequest != nil || removalCandidate != nil || deferredOperation != nil || confirmation != nil || transfer != nil
+        !notices.isEmpty || presentedRelease != nil || newCloneRequest != nil || removalCandidate != nil || deferredOperation != nil || confirmation != nil || transfer != nil || showsUpdateCheck
     }
 
     func dismissNotice() {
@@ -682,6 +683,12 @@ final class MainViewModel: ObservableObject {
     func requestRestore(from file: URL? = nil) {
         guard !isProcessing, !hasDialog, let file = file ?? BackupPanel.chooseFile() else { return }
         transfer = TransferRequest(kind: .restore(file))
+    }
+
+    func checkForUpdates(with monitor: ReleaseMonitor) {
+        guard !hasDialog else { return }
+        showsUpdateCheck = true
+        Task { await monitor.requestLatestRelease() }
     }
 
     func requestNewClone(from sourceURL: URL? = nil) {

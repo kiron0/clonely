@@ -108,11 +108,7 @@ struct IconPreview: View {
             if let image {
                 Image(nsImage: image).resizable().interpolation(.high)
             } else {
-                Image(systemName: "app.dashed")
-                    .resizable()
-                    .fontWeight(.ultraLight)
-                    .foregroundStyle(Palette.faint)
-                    .padding(size * 0.1)
+                ClonelyGlyph(name: .photo, size: size * 0.55).foregroundStyle(Palette.faint)
             }
         }
         .frame(width: size, height: size)

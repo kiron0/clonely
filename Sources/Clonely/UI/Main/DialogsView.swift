@@ -33,6 +33,8 @@ struct DialogsView: View {
             DialogLayer { blocked(action) }
         } else if let transfer = state.transfer {
             DialogLayer { CloneTransferView(request: transfer) { state.transfer = nil } }.id(transfer.id)
+        } else if state.showsUpdateCheck {
+            DialogLayer { UpdateDialogView { state.showsUpdateCheck = false } }
         } else if let confirmation = state.confirmation {
             DialogLayer {
                 ClonelyDialog(title: confirmation.title, message: confirmation.message, actions: [

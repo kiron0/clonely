@@ -77,7 +77,7 @@ struct ChangelogView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Your clones").foregroundStyle(Palette.text).font(Typeface.strong())
             HStack(spacing: 6) {
-                if progress == .refreshing { ProgressView().controlSize(.small) }
+                if progress == .refreshing { Spinner() }
                 Text(progress.guidance)
             }
             if needsKeychainAdvice {

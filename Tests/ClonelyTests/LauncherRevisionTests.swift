@@ -12,7 +12,7 @@ final class LauncherRevisionTests: BundleTestCase {
             "CloneEdit", "ClonelyConfig", "NotificationService", "RunningMonitor", "ShortcutManager",
             "ReleaseLookup", "ReleaseMonitor", "CloneFilter", "Changelog", "CloneCatalog", "Diagnostics",
             "Shortcut", "CloneTransfer", "BackupKeychain", "PasswordRule",
-            "FirstClonePrompt", "KeptData"
+            "FirstClonePrompt", "KeptData", "MenuNavigation", "MenuPlacement"
         ]
         let inputs = try ["Helpers", "Models", "Services", "Launcher"].flatMap { folder in
             try files.contentsOfDirectory(at: core.appending(path: folder), includingPropertiesForKeys: [])

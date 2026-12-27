@@ -3,7 +3,7 @@ import SwiftUI
 package struct ClonelyGlyph: View {
     package enum Name {
         case overview, clones, running, settings, back, appearance, bell, shield, about
-        case plus, search, sort, close, folder, photo, warning, check, power, more, eye, eyeOff
+        case plus, search, sort, close, folder, photo, warning, check, power, more, eye, eyeOff, tick, forward
     }
 
     let name: Name
@@ -131,6 +131,10 @@ private struct GlyphDrawing {
         case .check:
             line = Self.circle(12, 12, 9)
             line.addPath(Self.polyline([(8, 12.4), (10.8, 15), (16, 9.4)]))
+        case .tick:
+            line = Self.polyline([(5, 12.5), (10, 17.5), (19, 7)])
+        case .forward:
+            line = Self.polyline([(9, 5.5), (15.5, 12), (9, 18.5)])
         case .power:
             line.addArc(center: CGPoint(x: 12, y: 13), radius: 8, startAngle: .degrees(-50), endAngle: .degrees(230), clockwise: false)
             line.addPath(Self.polyline([(12, 3), (12, 12)]))
