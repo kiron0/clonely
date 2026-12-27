@@ -10,7 +10,7 @@ symlinks = {"Applications": "/Applications"}
 icon = defines.get("icon")
 background = defines["background"]
 
-window_rect = ((200, 160), (640, 380))
+window_rect = ((200, 160), (680, 440))
 default_view = "icon-view"
 show_status_bar = False
 show_tab_view = False
@@ -26,6 +26,8 @@ label_pos = "bottom"
 text_size = 13
 icon_size = 128
 icon_locations = {
-    app_name: (170, 215),
-    "Applications": (470, 215),
+    app_name: (190, 215),
+    "Applications": (490, 215),
+    ".background" + os.path.splitext(background)[1]: (190, 640),
+    ".VolumeIcon.icns": (490, 640),
 }
