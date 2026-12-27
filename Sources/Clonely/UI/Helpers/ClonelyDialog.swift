@@ -127,19 +127,21 @@ extension EnvironmentValues {
     }
 }
 
-package enum FormMark: Hashable { case problem }
+package enum FormMark: Hashable { case problem, result }
 
 package struct FormDialog<Content: View, Footer: View>: View {
     private static var footerHeight: CGFloat { 84 }
 
     let problem: String?
+    let result: String?
     let content: Content
     let footer: Footer
     @Environment(\.dialogHeight) private var dialogHeight
     @State private var contentSize = CGSize.zero
 
-    package init(revealing problem: String?, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+    package init(revealing problem: String?, result: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
         self.problem = problem
+        self.result = result
         self.content = content()
         self.footer = footer()
     }
@@ -156,6 +158,10 @@ package struct FormDialog<Content: View, Footer: View>: View {
                 .onChange(of: problem) { shown in
                     guard shown != nil else { return }
                     DispatchQueue.main.async { scroller.scrollTo(FormMark.problem, anchor: .bottom) }
+                }
+                .onChange(of: result) { shown in
+                    guard shown != nil else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { scroller.scrollTo(FormMark.result) }
                 }
             }
             .frame(height: min(contentSize.height, max(0, dialogHeight - Self.footerHeight)))

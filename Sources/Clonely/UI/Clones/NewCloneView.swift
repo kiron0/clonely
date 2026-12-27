@@ -97,7 +97,7 @@ struct NewCloneView: View {
     }
 
     private var form: some View {
-        FormDialog(revealing: problem) {
+        FormDialog(revealing: problem, result: chosenFirstApp == nil ? choice?.id : nil) {
             VStack(alignment: .leading, spacing: 16) {
                 heading
                 VStack(alignment: .leading, spacing: 16) {
@@ -112,6 +112,7 @@ struct NewCloneView: View {
                             InputField(prompt: "Claude Work", text: $name, startsFocused: true, onSubmit: submitProfile) {}
                             if !name.isEmpty, !isFinished { NameProblem(name: name) }
                         }
+                        .id(FormMark.result)
                         if keptMatch != nil { keptDataChoice }
                         formField("Icon") { IconEditorView(draft: $icon, name: trimmedName, sourceTitle: choice?.name ?? "", appPath: sourceURL?.path, currentPath: nil) }
                     }
@@ -176,7 +177,7 @@ struct NewCloneView: View {
     @ViewBuilder
     private func verdict(on app: AppSupport) -> some View {
         if let obstacle = app.obstacle {
-            eligibilityNote(obstacle, glyph: .warning, tint: Palette.warning, fill: Palette.warningSoft)
+            eligibilityNote(obstacle, glyph: .warning, tint: Palette.warning, fill: Palette.warningSoft).id(FormMark.result)
         } else {
             let sharesFiles = app.applicationID.map(AppNotes.sharesFiles) ?? true
             eligibilityNote("\(app.name)\(app.version.map { " \($0)" } ?? "") can be cloned. The clone \(start)\(sharesFiles ? " and takes almost no extra space" : ""). The original isn\u{2019}t changed.",

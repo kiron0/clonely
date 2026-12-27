@@ -5,6 +5,8 @@
 ### Changed
 
 - **Menus**: Sorting, right-click and quick panel menus now match the rest of Clonely. They work with the arrow keys, typing and Esc.
+- **App search**: Type in New clone to find an app. Press Return to pick the first match.
+- **App notes**: New clone now says what works differently in a clone, such as Claude Code, Codex, VS Code extensions and passkeys.
 - **Update check**: Check for Updates now shows its progress and result in a dialog.
 - **Sign-in links**: Settings and each clone’s page now explain that a browser sign-in returns to the copy you used last. Finish it before you switch. Discord links are left to macOS.
 - **Discord**: A Discord clone’s page now says that the Dock may show Discord’s own name and icon. Each clone downloads its own copy of Discord, about 2 GB.
