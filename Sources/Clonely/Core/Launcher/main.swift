@@ -28,6 +28,7 @@ private struct CloneLaunch {
     private var location: URL
     private var settings: LaunchManifest
     private let source, profile: URL
+    private let home: String
     private let sourceTitle: String
     private let installed: String?
     private var icon: String { location.appending(path: "Contents/Resources/\(ClonePlist.artworkFilename)").path }
@@ -37,6 +38,7 @@ private struct CloneLaunch {
 
     init(bundle: URL, home: String) {
         location = bundle
+        self.home = home
         guard let values = LaunchManifest.read(at: bundle) else {
             Self.stop("This clone can’t be opened", "Some information is missing. Make this clone again in Clonely.", bundle)
         }
@@ -139,7 +141,7 @@ private struct CloneLaunch {
             }
             try session.prepareFolders()
             let launcher = program.deletingLastPathComponent().appending(path: ClonePlist.bootstrapName)
-            if !discord { WorkspaceAgent.spawnMonitor(at: launcher) }
+            if !discord { WorkspaceAgent.spawnMonitor(at: launcher, userHome: home) }
             let command = session.commandLine(executable: program.path)
             let arguments = command.map { strdup($0) } + [nil]
             execv(program.path, arguments)

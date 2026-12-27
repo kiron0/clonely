@@ -24,8 +24,16 @@ enum WorkspaceAgent {
         return child
     }
 
-    static func spawnMonitor(at executable: URL) {
+    static func spawnMonitor(at executable: URL, userHome home: String) {
+        guard !hasCurrentMonitor(LinkOwnership.leaseFile(userHome: home)) else { return }
         try? child(at: executable, arguments: [LinkOwnership.invocationFlag]).waitUntilExit()
+    }
+
+    private static func hasCurrentMonitor(_ file: URL) -> Bool {
+        guard let lease = ProfileLock(file: file) else { return false }
+        defer { lease.release() }
+        guard !lease.acquire(blocking: false), let record = try? String(contentsOf: file, encoding: .utf8) else { return false }
+        return record.contains(" ") && LinkOwnership.supersededProcess(leaseRecord: record) == nil
     }
 
     static func serveRequest() -> Never {

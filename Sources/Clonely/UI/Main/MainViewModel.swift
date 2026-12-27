@@ -86,6 +86,8 @@ final class MainViewModel: ObservableObject {
     private var runningMonitor: RunningMonitor?
     private var sizeTask: Task<Void, Never>?
     private var sizesMeasured = Date.distantPast
+    private var unmeasured: Set<String> = []
+    private var verified: [URL: Date] = [:]
     private var healthTask: Task<Void, Never>?
     private var checked: [URL: Date] = [:]
     private var appsLoaded = Date.distantPast
@@ -178,11 +180,12 @@ final class MainViewModel: ObservableObject {
     private var notifiedProfiles = Set<String>()
     private lazy var bundledRevision: String? = Self.locateBootstrap() == nil ? nil : LauncherRevision.current
 
-    func reloadLibrary() {
+    func reloadLibrary(rebuilt: String? = nil) {
         clones = CloneStore.discoverProfiles(installFolder: installFolder, userHome: userHome)
+        if let rebuilt { trustNewBuild(of: rebuilt) }
         applicationNames = readApplicationNames()
         AppIconStore.shared.indexProfiles(clones)
-        versionChanges = Dictionary(uniqueKeysWithValues: clones.map { ($0.profileKey, sourceDelta($0)) })
+        versionChanges = sourceDeltas()
         returnPage = existing(returnPage)
         page = existing(page)
         updateRunning()
@@ -207,22 +210,23 @@ final class MainViewModel: ObservableObject {
         }
     }
 
-    private func measureDataSizes(force: Bool = false) {
-        if force { sizesMeasured = .distantPast }
-        let isComplete = clones.allSatisfy { storageBytes[$0.profileKey] != nil }
-        guard sizeTask == nil, !isComplete || Date().timeIntervalSince(sizesMeasured) > 120 else { return }
-        let measured = clones
-        let started = Date()
-        sizesMeasured = started
+    private func measureDataSizes(of changed: Set<String> = []) {
+        let known = Set(clones.map(\.profileKey))
+        if storageBytes.keys.contains(where: { !known.contains($0) }) { storageBytes = storageBytes.filter { known.contains($0.key) } }
+        unmeasured.formUnion(changed)
+        unmeasured.formUnion(clones.map(\.profileKey).filter { storageBytes[$0] == nil })
+        if Date().timeIntervalSince(sizesMeasured) > 120 {
+            unmeasured.formUnion(clones.map(\.profileKey))
+            sizesMeasured = Date()
+        }
+        let measured = clones.filter { unmeasured.contains($0.profileKey) }
+        guard sizeTask == nil, !measured.isEmpty else { return }
+        unmeasured = []
         sizeTask = Task {
-            let sizes = await Task.detached(priority: .utility) {
-                Dictionary(uniqueKeysWithValues: measured.map { ($0.profileKey, CloneStore.allocatedBytes(of: $0)) })
-            }.value
+            let sizes = await CloneStore.allocatedBytes(of: measured)
             sizeTask = nil
-            storageBytes = sizes
-            if sizesMeasured != started || Set(measured.map(\.profileKey)) != Set(clones.map(\.profileKey)) {
-                measureDataSizes(force: true)
-            }
+            storageBytes.merge(sizes) { _, new in new }
+            measureDataSizes()
         }
     }
 
@@ -242,9 +246,19 @@ final class MainViewModel: ObservableObject {
         if verifyNow || checked[url] != change {
             let isIntact = await Task.detached(priority: .userInitiated) { LocalSignature.isIntact(url) }.value
             checked[url] = change
+            verified[url] = isIntact ? Date() : nil
             if isIntact { damaged.remove(clone.profileKey) } else { damaged.insert(clone.profileKey) }
         }
         return !damaged.contains(clone.profileKey)
+    }
+
+    private static let trustedSeconds: TimeInterval = 600
+
+    private func trustNewBuild(of profileKey: String) {
+        guard let clone = clones.first(where: { $0.profileKey == profileKey }) else { return }
+        checked[clone.installedBundle] = Self.lastChange(of: clone.installedBundle)
+        verified[clone.installedBundle] = Date()
+        damaged.remove(profileKey)
     }
 
     private static func lastChange(of bundle: URL) -> Date {
@@ -351,8 +365,9 @@ final class MainViewModel: ObservableObject {
             processes.formUnion(apps.map(\.processIdentifier))
         }
         if slugs != running {
+            let changed = slugs.symmetricDifference(running)
             running = slugs
-            measureDataSizes(force: true)
+            measureDataSizes(of: changed)
         }
         runningMonitor?.watchExits(of: processes)
     }
@@ -376,9 +391,12 @@ final class MainViewModel: ObservableObject {
                                          fileExists: FileManager.default.fileExists(atPath:))
     }
 
-    func sourceDelta(_ item: Clone) -> LaunchPolicy.SourceDelta {
-        let installed = sourceLocation(for: item).flatMap(ClonePlist.releaseLabel(ofBundleAt:))
-        return LaunchPolicy.compareReleases(savedRelease: item.copiedRelease, installed: installed)
+    private func sourceDeltas() -> [String: LaunchPolicy.SourceDelta] {
+        let families = Dictionary(grouping: clones) { [$0.sourceID, $0.sourcePath] }.values
+        return families.reduce(into: [:]) { deltas, family in
+            let installed = sourceLocation(for: family[0]).flatMap(ClonePlist.releaseLabel(ofBundleAt:))
+            for clone in family { deltas[clone.profileKey] = LaunchPolicy.compareReleases(savedRelease: clone.copiedRelease, installed: installed) }
+        }
     }
 
     func shouldRecreate(_ clone: Clone) -> Bool { versionChanges[clone.profileKey]?.requiresRefresh == true }
@@ -419,7 +437,7 @@ final class MainViewModel: ObservableObject {
             let spec = CloneSpec(name: name, profileKey: profileKey, originalApp: try SourceInspection.readSource(sourceURL))
             try await assembleProfile(spec: spec, icon: icon, launcher: launcher, replacing: existing)
             reusable?.markReused(userHome: userHome)
-            reloadLibrary()
+            reloadLibrary(rebuilt: profileKey)
             if replacingKey == nil {
                 open(.clone(profileKey))
                 if ConfigStore.shared.opensAfterCreating, let created = clones.first(where: { $0.profileKey == profileKey }) { openProfile(created) }
@@ -559,7 +577,7 @@ final class MainViewModel: ObservableObject {
     }
 
     private func finishAdding(_ profileKey: String) {
-        reloadLibrary()
+        reloadLibrary(rebuilt: profileKey)
         open(.clone(profileKey))
     }
 
@@ -608,7 +626,8 @@ final class MainViewModel: ObservableObject {
     func openProfile(_ clone: Clone) {
         guard !running.contains(clone.profileKey) else { return openApplication(clone) }
         Task {
-            if await !isHealthy(clone, verifyNow: true) {
+            let isFresh = Date().timeIntervalSince(verified[clone.installedBundle] ?? .distantPast) < Self.trustedSeconds
+            if await !isHealthy(clone, verifyNow: !isFresh) {
                 guard await repair(clone) else { return }
             }
             openApplication(clones.first { $0.profileKey == clone.profileKey } ?? clone)

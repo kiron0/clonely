@@ -303,4 +303,18 @@ final class CloneTransferTests: BundleTestCase {
             XCTAssertEqual(opened.manifest.folder, clone.browserData.deletingLastPathComponent().path)
         }
     }
+
+    func testFoldersWithoutAnythingSpecialKeepEveryFile() throws {
+        let source = tmp.appendingPathComponent("many")
+        for index in 0..<30 { try put("\(index)", at: "claude-config/projects/p\(index % 3)/f\(index).jsonl", in: source) }
+        try put("junk", at: "claude-config/projects/p1/.DS_Store", in: source)
+        try fm.createSymbolicLink(at: source.appendingPathComponent("claude-config/projects/p2/out"), withDestinationURL: tmp)
+        let copy = root.appendingPathComponent("many")
+        try CloneTransfer.copyData(from: source, to: copy)
+        for index in 0..<30 { XCTAssertEqual(readFixture("claude-config/projects/p\(index % 3)/f\(index).jsonl", in: copy), "\(index)") }
+        for path in ["p1/.DS_Store", "p2/out"] { XCTAssertFalse(fm.fileExists(atPath: copy.appendingPathComponent("claude-config/projects/\(path)").path), path) }
+        XCTAssertEqual(try fm.attributesOfItem(atPath: copy.path)[.posixPermissions] as? Int, 0o700)
+        try put("new", at: "claude-config/projects/p0/f0.jsonl", in: copy)
+        XCTAssertEqual(readFixture("claude-config/projects/p0/f0.jsonl", in: source), "0")
+    }
 }

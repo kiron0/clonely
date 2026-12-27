@@ -19,9 +19,10 @@ public enum AppNotes {
         case CodeEditor.bundleID:
             return ["It starts without your extensions."]
         default:
-            let hasCodex = id == "com.openai.codex"
-                || FileManager.default.fileExists(atPath: app.appending(path: "Contents/Resources/codex-cli").path)
-            return hasCodex ? ["Codex starts without your settings, MCP servers and plugins."] : []
+            let isChatGPT = id == "com.openai.codex"
+            let hasCodex = isChatGPT || FileManager.default.fileExists(atPath: app.appending(path: "Contents/Resources/codex-cli").path)
+            return (hasCodex ? ["Codex starts without your settings, MCP servers and plugins."] : [])
+                + (isChatGPT ? ["Skydive only works in the original. Computer Use and ChatGPT Dot may not work in a clone."] : [])
         }
     }
 }

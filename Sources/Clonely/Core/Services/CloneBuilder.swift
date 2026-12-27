@@ -1,4 +1,5 @@
 import AppKit
+import Security
 
 public enum CloneBuildError: PlainError {
     case signingToolError(Int32, String)
@@ -59,8 +60,10 @@ public struct CloneBuilder {
         let install = try CloneInstallation(request, in: folder)
         defer { try? files.removeItem(at: install.draft) }
         try BundleCopy.replicate(request.originalApp.url, to: install.draft)
+        let original = OriginalCheck(install)
+        defer { original.wait() }
         try configure(install, selection)
-        try install.seal()
+        try install.seal(original)
         guard ready() else { throw CloneBuildError.startedMeanwhile(request.name) }
         return try install.publish()
     }
@@ -88,7 +91,7 @@ public struct CloneBuilder {
             try clear(folder)
             try files.copyItem(at: source, to: folder)
         }
-        BundleCopy.clearCopyAttributes(at: job.draft)
+        [binary, Self.fontsFolder(in: job.draft), CloneIcon.file(in: job.draft)].forEach(BundleCopy.clearCopyAttributes)
     }
 
     private func clear(_ location: URL) throws {
@@ -131,6 +134,50 @@ public struct CloneBuilder {
     }
 }
 
+private final class OriginalCheck: @unchecked Sendable {
+    let seal: BundleSeal?
+    let signed: [URL]
+    private let programs: [URL]
+    private let group = DispatchGroup()
+    private let lock = NSLock()
+    private var problem = false
+    private let signing = DispatchGroup()
+    private var signingProblem: Error?
+
+    init(_ job: CloneInstallation) {
+        let contents = job.draft.appending(path: "Contents")
+        let helpers = job.helpers
+        programs = job.programs
+        signed = helpers + programs
+        seal = BundleSeal(original: job.draft)
+        let queue = DispatchQueue.global(qos: .userInitiated)
+        queue.async(group: group) { BundleCopy.clearCopyAttributes(at: job.draft) }
+        signing.enter()
+        queue.async(group: group) { [self] in
+            defer { signing.leave() }
+            do { try LocalSignature.signLocally(helpers) } catch { lock.withLock { signingProblem = error } }
+        }
+        for path in seal?.nestedCode(excluding: signed.map(job.pathInContents)) ?? [] {
+            queue.async(group: group) { [self] in
+                if !LocalSignature.isIntact(contents.appending(path: path), includingNestedCode: true) { lock.withLock { problem = true } }
+            }
+        }
+    }
+
+    func wait() { group.wait() }
+
+    func finishSigning() throws {
+        signing.wait()
+        if let failure = lock.withLock({ signingProblem }) { throw failure }
+        try LocalSignature.signLocally(programs)
+    }
+
+    var isIntact: Bool {
+        wait()
+        return lock.withLock { !problem }
+    }
+}
+
 private struct CloneInstallation {
     let request: CloneSpec
     let previous: URL?
@@ -155,15 +202,37 @@ private struct CloneInstallation {
         }
     }
 
-    func seal() throws {
-        let frameworks = draft.appending(path: "Contents/Frameworks")
-        let helpers = CloneStore.applications(in: frameworks).sorted { $0.path < $1.path }
-        let executables = BundleCopy.standaloneExecutables(in: draft.appending(path: "Contents/MacOS"))
+    var helpers: [URL] {
+        CloneStore.applications(in: draft.appending(path: "Contents/Frameworks")).sorted { $0.path < $1.path }
+    }
+
+    var programs: [URL] {
+        BundleCopy.standaloneExecutables(in: draft.appending(path: "Contents/MacOS"))
             .filter { $0.lastPathComponent != ClonePlist.bootstrapName }
-        try (helpers + executables + [draft]).forEach(LocalSignature.signLocally)
+    }
+
+    func pathInContents(_ item: URL) -> String {
+        item.pathComponents.suffix(2).joined(separator: "/")
+    }
+
+    func seal(_ original: OriginalCheck) throws {
+        try original.finishSigning()
+        if try reuseSeal(of: original) { return }
+        original.wait()
+        try LocalSignature.signLocally(draft)
         if !LocalSignature.isIntact(draft, includingNestedCode: true) {
             throw CloneBuildError.failedCheck(request.originalApp.name)
         }
+    }
+
+    private func reuseSeal(of original: OriginalCheck) throws -> Bool {
+        guard let seal = original.seal else { return false }
+        let fonts = CloneBuilder.fontsFolder(in: draft)
+        let names = ((try? files.contentsOfDirectory(atPath: fonts.path)) ?? []).map { "Resources/\(fonts.lastPathComponent)/\($0)" }
+        let signed = original.signed.map(pathInContents)
+        guard try seal.apply(to: draft, launcher: ClonePlist.bootstrapName, signed: signed, added: names + ["Resources/\(ClonePlist.artworkFilename)"]) else { return false }
+        return LocalSignature.isIntact(draft, checking: kSecCSCheckAllArchitectures)
+            && original.signed.allSatisfy { LocalSignature.isIntact($0, includingNestedCode: true) } && original.isIntact
     }
 
     func publish() throws -> URL {

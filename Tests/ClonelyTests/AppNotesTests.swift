@@ -13,6 +13,8 @@ final class AppNotesTests: BundleTestCase {
         for detail in ["password", "Always Allow", "Claude Code", "Local devices"] { XCTAssertTrue(claude.contains(detail), detail) }
         XCTAssertTrue(try notes("com.microsoft.VSCode").joined().contains("extensions"))
         for codex in [try notes("com.openai.codex"), try notes("com.x.other", codex: true)] { XCTAssertTrue(codex.joined().contains("Codex")) }
+        XCTAssertTrue(try notes("com.openai.codex").joined().contains("Skydive only works in the original"))
+        XCTAssertFalse(try notes("com.x.other", codex: true).joined().contains("Skydive"))
         let discord = try notes(DiscordLauncher.bundleID).joined(separator: " ")
         XCTAssertTrue(discord.contains("2 GB"))
         XCTAssertTrue(discord.contains("Dock"))

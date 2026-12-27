@@ -71,7 +71,21 @@ public enum CloneTransfer {
         guard FileManager.default.fileExists(atPath: source.path) else {
             return try CloneData.createPrivateDirectory(at: destination)
         }
-        try copyFolder(source, to: destination, path: [], ancestors: [], discord: sourceID == DiscordLauncher.bundleID)
+        let discord = sourceID == DiscordLauncher.bundleID
+        try copyFolder(source, to: destination, path: [], ancestors: [], discord: discord, special: specialFolders(in: source, discord: discord))
+    }
+
+    private static func specialFolders(in source: URL, discord: Bool) -> Set<String> {
+        var special: Set<String> = [""]
+        let start = source.path.utf8.count + 1
+        FolderWalk.visit(source) { path, item in
+            guard item.fts_level > 0 else { return }
+            let parts = String(decoding: String(cString: path).utf8.dropFirst(start), as: UTF8.self).split(separator: "/").map(String.init)
+            let isPlain = [FTS_D, FTS_F].contains(Int32(item.fts_info))
+            guard !isPlain || isDisposable(parts.last ?? "", in: parts.dropLast(), discord: discord) else { return }
+            for depth in 1..<max(parts.count, 1) { special.insert(parts.prefix(depth).joined(separator: "/")) }
+        }
+        return special
     }
 
     public static func redirectPaths(in folder: URL, from former: String) throws {
@@ -91,7 +105,8 @@ public enum CloneTransfer {
         }
     }
 
-    private static func copyFolder(_ source: URL, to destination: URL, path: [String], ancestors: [URL], discord: Bool) throws {
+    private static func copyFolder(_ source: URL, to destination: URL, path: [String], ancestors: [URL], discord: Bool,
+                                   special: Set<String>) throws {
         let fm = FileManager.default
         let opened = ancestors + [source.resolvingSymlinksInPath()]
         try CloneData.createPrivateDirectory(at: destination)
@@ -108,7 +123,10 @@ public enum CloneTransfer {
             }
             let target = destination.appendingPathComponent(name)
             if values.isDirectory == true {
-                try copyFolder(origin, to: target, path: path + [name], ancestors: opened, discord: discord)
+                let inside = path + [name]
+                if origin == item, !special.contains(inside.joined(separator: "/")),
+                   clonefile(item.path, target.path, UInt32(CLONE_NOFOLLOW)) == 0 { continue }
+                try copyFolder(origin, to: target, path: inside, ancestors: opened, discord: discord, special: special)
             } else if values.isRegularFile == true {
                 try fm.copyItem(at: origin, to: target)
             }
@@ -122,7 +140,8 @@ public enum CloneTransfer {
         return linked
     }
 
-    private static func isDisposable(_ name: String, in path: [String], discord: Bool) -> Bool {
+    private static func isDisposable<Path: Collection>(_ name: String, in path: Path, discord: Bool) -> Bool where Path.Element == String {
+        let path = Array(path)
         if name == ".DS_Store" || path.isEmpty && launcherFiles.contains(name) { return true }
         let discordRoot = discord && path == ["data", "discord"]
         if discordRoot && (DiscordLauncher.isRuntimeFolder(name) || name.hasPrefix("installer.db")
