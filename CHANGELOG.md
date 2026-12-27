@@ -15,6 +15,7 @@
 - **Moved clones**: If you move a clone out of your Applications folder, Clonely no longer lists its data as left over from a deleted clone. Settings now shows it under “Clone not found”.
 - **Duplicates and backups**: Copies of Claude and ChatGPT clones keep their linked files, such as plugin skills, and their settings point to their own folder. Make a new backup to include this.
 - **Update limit**: Clonely no longer uses the GitHub service that stopped answering when many requests came from one network.
+- **Sort by data size**: The apps now change order too, with the largest first. Before, only clones of the same app moved.
 - **Open dialogs**: Pressing ⌘N or dropping an app no longer replaces a dialog you’re filling in.
 - **Menu commands**: New Clone, Duplicate, Back Up and Delete now open the Clonely window if it’s closed.
 - **Apps that can’t be cloned**: Clonely gives the right reason for browsers and App Store apps, and suggests a browser profile for a second account.

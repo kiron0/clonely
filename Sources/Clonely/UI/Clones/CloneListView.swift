@@ -2,11 +2,6 @@ import ClonelyKit
 import ClonelyUI
 import SwiftUI
 
-private enum CloneOrder: String, CaseIterable {
-    case name = "Name"
-    case size = "Data size"
-}
-
 struct CloneListView: View {
     @EnvironmentObject private var state: MainViewModel
     @Environment(\.contentWidth) private var contentWidth
@@ -53,15 +48,10 @@ struct CloneListView: View {
         if visible.isEmpty {
             emptyMessage
         } else {
-            ForEach(SourceApp.groupedSources(from: visible)) { app in
-                AppCard(app: app, clones: sorted(visible.filter { $0.sourceID == app.applicationID }))
+            ForEach(order.arrange(visible, sizes: state.storageBytes)) { group in
+                AppCard(app: group.app, clones: group.clones)
             }
         }
-    }
-
-    private func sorted(_ clones: [Clone]) -> [Clone] {
-        guard order == .size else { return clones }
-        return clones.sorted { (state.storageBytes[$0.profileKey] ?? 0) > (state.storageBytes[$1.profileKey] ?? 0) }
     }
 
     private var emptyMessage: some View {
