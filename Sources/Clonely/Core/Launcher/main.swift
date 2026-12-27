@@ -139,6 +139,9 @@ private struct CloneLaunch {
                 try CloneData.createPrivateDirectory(at: URL(fileURLWithPath: folder))
                 if setenv(variable, folder, 1) != 0 { throw CocoaError(.fileWriteUnknown) }
             }
+            for (flag, value) in session.launchFlags(for: source, fileExists: FileManager.default.fileExists(atPath:)) {
+                if setenv(flag, value, 1) != 0 { throw CocoaError(.fileWriteUnknown) }
+            }
             try session.prepareFolders()
             let launcher = program.deletingLastPathComponent().appending(path: ClonePlist.bootstrapName)
             if !discord { WorkspaceAgent.spawnMonitor(at: launcher, userHome: home) }

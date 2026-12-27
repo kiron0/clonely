@@ -143,6 +143,7 @@ public enum CloneTransfer {
     private static func isDisposable<Path: Collection>(_ name: String, in path: Path, discord: Bool) -> Bool where Path.Element == String {
         let path = Array(path)
         if name == ".DS_Store" || path.isEmpty && launcherFiles.contains(name) { return true }
+        if name.hasPrefix(".refresh-"), [["codex-home", "computer-use"], ["codex-home", "skydive"]].contains(path) { return true }
         let discordRoot = discord && path == ["data", "discord"]
         if discordRoot && (DiscordLauncher.isRuntimeFolder(name) || name.hasPrefix("installer.db")
             || ["download-app", "install-state", "logs", "sentry"].contains(name)) { return true }

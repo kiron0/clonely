@@ -9,6 +9,7 @@ struct CloneDetailsView: View {
     let clone: Clone
     @State private var name: String
     @State private var icon = IconDraft(mode: .retainImage)
+    @State private var limits: [String] = []
 
     init(clone: Clone) {
         self.clone = clone
@@ -33,12 +34,14 @@ struct CloneDetailsView: View {
             appearanceCard
             VStack(spacing: 16) {
                 storageCard
+                if !limits.isEmpty { limitsCard }
                 if !clone.linkSchemes.isEmpty { linksCard }
                 manageCard
             }
             .frame(maxWidth: isStacked ? .infinity : contentWidth < 760 ? 256 : 300)
         }
         .onChange(of: clone) { _ in revert() }
+        .task(id: clone.sourcePath) { limits = await readLimits() }
     }
 
     private var isStacked: Bool { contentWidth < Breakpoint.singleColumn }
@@ -179,6 +182,26 @@ struct CloneDetailsView: View {
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
+    }
+
+    private var limitsCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            CardTitle(title: "Limits") {}
+            ForEach(limits, id: \.self) { limit in
+                Text(limit)
+                    .font(Typeface.body(.small))
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func readLimits() async -> [String] {
+        let app = URL(fileURLWithPath: clone.sourcePath), id = clone.sourceID
+        return await Task.detached { AppNotes.limits(for: app, applicationID: id) }.value
     }
 
     private var linksCard: some View {

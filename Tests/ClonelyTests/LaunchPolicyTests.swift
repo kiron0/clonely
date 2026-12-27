@@ -116,4 +116,15 @@ final class LaunchPolicyTests: XCTestCase {
         XCTAssertNotEqual(receipt, Policy.rollbackReceipt(savedRelease: "6", installed: "2"))
         XCTAssertNotEqual(receipt, Policy.rollbackReceipt(savedRelease: "5", installed: "1"))
     }
+
+    func testChatGPTDoesNotReplaceHelpersThatMacOSProtects() {
+        func flags(_ id: String, hasCodex: Bool = false) -> [String: String] {
+            ElectronSession(sourceID: id, browserData: base).launchFlags(for: base) { _ in hasCodex }
+        }
+        let skip = ["CODEX_ELECTRON_SKIP_COMPUTER_USE_CANONICAL_REFRESH": "1"]
+        XCTAssertEqual(flags("com.openai.codex"), skip)
+        XCTAssertEqual(flags("com.x.other", hasCodex: true), skip)
+        XCTAssertEqual(flags("com.microsoft.VSCode"), [:])
+        XCTAssertEqual(flags("com.anthropic.claudefordesktop"), [:])
+    }
 }

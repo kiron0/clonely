@@ -317,4 +317,16 @@ final class CloneTransferTests: BundleTestCase {
         try put("new", at: "claude-config/projects/p0/f0.jsonl", in: copy)
         XCTAssertEqual(readFixture("claude-config/projects/p0/f0.jsonl", in: source), "0")
     }
+
+    func testHalfReplacedChatGPTHelpersStayOutOfCopies() throws {
+        let source = tmp.appendingPathComponent("chatgpt")
+        for path in ["codex-home/computer-use/.refresh-a1/previous.app/x", "codex-home/skydive/.refresh-b2/Skydive.app/x",
+                     "codex-home/computer-use/config.json", "codex-home/projects/.refresh-notes/x"] { try put("x", at: path, in: source) }
+        let copy = root.appendingPathComponent("chatgpt")
+        try CloneTransfer.copyData(from: source, to: copy)
+        XCTAssertNil(readFixture("codex-home/computer-use/.refresh-a1/previous.app/x", in: copy))
+        XCTAssertNil(readFixture("codex-home/skydive/.refresh-b2/Skydive.app/x", in: copy))
+        XCTAssertEqual(readFixture("codex-home/computer-use/config.json", in: copy), "x")
+        XCTAssertEqual(readFixture("codex-home/projects/.refresh-notes/x", in: copy), "x")
+    }
 }

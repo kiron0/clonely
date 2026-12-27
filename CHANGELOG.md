@@ -7,7 +7,8 @@
 - **Menus**: Sorting, right-click and quick panel menus now match the rest of Clonely. They work with the arrow keys, typing and Esc.
 - **Faster clones**: Making or updating a clone takes about a quarter of the time. Duplicating a clone and opening one are quicker too.
 - **App search**: Type in New clone to find an app. Press Return to pick the first match.
-- **App notes**: New clone now says what works differently in a clone, such as Skydive in ChatGPT, Claude Code or your VS Code extensions. For other apps, it reads what the app itself uses, such as passkeys.
+- **App notes**: New clone now says what works differently in a clone, such as Claude Code or your VS Code extensions. For other apps, it reads what the app itself uses, such as passkeys.
+- **Limits**: Each clone’s page now lists what doesn’t work in it. In ChatGPT, that is Skydive, Computer Use, ChatGPT Dot, tasks on this Mac, built-in app tools and push notifications.
 - **Update check**: Check for Updates now shows its progress and result in a dialog.
 - **Sign-in links**: Settings and each clone’s page now explain that a browser sign-in returns to the copy you used last. Finish it before you switch. Discord links are left to macOS.
 - **Discord**: A Discord clone’s page now says that the Dock may show Discord’s own name and icon. Each clone downloads its own copy of Discord, about 2 GB.
@@ -18,6 +19,7 @@
 - **Moved clones**: If you move a clone out of your Applications folder, Clonely no longer lists its data as left over from a deleted clone. Settings now shows it under “Clone not found”.
 - **Duplicates and backups**: Copies of Claude and ChatGPT clones keep their linked files, such as plugin skills, and their settings point to their own folder. Make a new backup to include this.
 - **Update limit**: Clonely no longer uses the GitHub service that stopped answering when many requests came from one network.
+- **ChatGPT clones growing**: ChatGPT left copies of its helper apps in a clone every time it opened, and Clonely counted them as your data. Opening a clone no longer adds any, and backups and duplicates skip the old ones. Clicking Skydive in a clone can still leave one.
 - **Sort by data size**: The apps now change order too, with the largest first. Before, only clones of the same app moved.
 - **Open dialogs**: Pressing ⌘N or dropping an app no longer replaces a dialog you’re filling in.
 - **Menu commands**: New Clone, Duplicate, Back Up and Delete now open the Clonely window if it’s closed.

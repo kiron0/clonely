@@ -59,7 +59,17 @@
 
 ## How it works
 
-Cloning, signing, data folders, sign-in links and updates are explained in [How Clonely works](https://clonely.kiron.dev/docs/how-it-works). Read the [limits and known quirks](https://clonely.kiron.dev/docs/limits) too.
+Cloning, signing, data folders, sign-in links and updates are explained in [How Clonely works](https://clonely.kiron.dev/docs/how-it-works). See [limits and known quirks](https://clonely.kiron.dev/docs/limits) for the full list.
+
+## Limits
+
+A clone is signed on your Mac, not by the app’s maker, so features that check for the maker’s signature only work in the original app:
+
+- **Any app**: passkeys, hardware security keys and Microsoft work sign-in. Sign in with email or Google instead.
+- **ChatGPT**: Skydive, Computer Use, ChatGPT Dot, tasks on this Mac, built-in app tools and push notifications. Chats work.
+- **Claude**: Local devices.
+
+New clone and each clone’s page list the limits of that app. Use the original for the account that needs one of these features.
 
 ## Install
 

@@ -13,11 +13,23 @@ final class AppNotesTests: BundleTestCase {
         for detail in ["password", "Always Allow", "Claude Code", "Local devices"] { XCTAssertTrue(claude.contains(detail), detail) }
         XCTAssertTrue(try notes("com.microsoft.VSCode").joined().contains("extensions"))
         for codex in [try notes("com.openai.codex"), try notes("com.x.other", codex: true)] { XCTAssertTrue(codex.joined().contains("Codex")) }
-        XCTAssertTrue(try notes("com.openai.codex").joined().contains("Skydive only works in the original"))
+        XCTAssertTrue(try notes("com.openai.codex").joined().contains("Skydive, Computer Use, ChatGPT Dot"))
         XCTAssertFalse(try notes("com.x.other", codex: true).joined().contains("Skydive"))
+        XCTAssertTrue(try notes("com.openai.codex").joined().contains("push notifications"))
         let discord = try notes(DiscordLauncher.bundleID).joined(separator: " ")
         XCTAssertTrue(discord.contains("2 GB"))
         XCTAssertTrue(discord.contains("Dock"))
+    }
+
+    func testLimitsLeaveOutWhatOnlyMattersAtTheStart() throws {
+        func limits(_ id: String) throws -> String {
+            let app = try TestBundles.createSampleBundle(named: "App " + UUID().uuidString, applicationID: id, electron: true, in: tmp)
+            return AppNotes.limits(for: app, applicationID: id).joined(separator: " ")
+        }
+        XCTAssertTrue(try limits("com.openai.codex").contains("Skydive, Computer Use, ChatGPT Dot and tasks on this Mac"))
+        XCTAssertFalse(try limits("com.openai.codex").contains("Codex starts"))
+        XCTAssertEqual(try limits("com.anthropic.claudefordesktop"), "Local devices only works in the original.")
+        for id in ["com.microsoft.VSCode", DiscordLauncher.bundleID, "com.x.other"] { XCTAssertEqual(try limits(id), "", id) }
     }
 
     private func sign(_ app: URL, _ rights: [String: Any]) throws {
