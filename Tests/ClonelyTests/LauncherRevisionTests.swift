@@ -3,7 +3,7 @@ import XCTest
 @testable import ClonelyKit
 
 final class LauncherRevisionTests: BundleTestCase {
-    private let reviewed = "d5e666e7bb4b6f40c0b8d9d370720315ba44341a063df15a05dde91347298382"
+    private let reviewed = "efa122a0b5b1415c6e3f7b1a0a2701a0fdc836edeb74a21721e97490a8c375a9"
 
     func testEmbeddedLauncherSourcesHaveBeenReviewed() throws {
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../..").standardizedFileURL
@@ -12,7 +12,7 @@ final class LauncherRevisionTests: BundleTestCase {
             "CloneEdit", "ClonelyConfig", "NotificationService", "RunningMonitor", "ShortcutManager",
             "ReleaseLookup", "ReleaseMonitor", "CloneFilter", "Changelog", "CloneCatalog", "Diagnostics",
             "Shortcut", "CloneTransfer", "BackupKeychain", "PasswordRule",
-            "FirstClonePrompt", "KeptData"
+            "FirstClonePrompt", "KeptData", "MenuNavigation", "MenuPlacement", "AppNotes", "SignedRights"
         ]
         let inputs = try ["Helpers", "Models", "Services", "Launcher"].flatMap { folder in
             try files.contentsOfDirectory(at: core.appending(path: folder), includingPropertiesForKeys: [])

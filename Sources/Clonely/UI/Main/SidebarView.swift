@@ -78,10 +78,10 @@ struct SidebarView: View {
                         navigationItem(app.name, .library(.app(app.applicationID)), count: app.cloneCount) {
                             FileIcon(path: app.path, size: 20)
                         }
-                        .contextMenu {
-                            Button("New Clone of \(app.name)\u{2026}") {
+                        .clickMenu(app.name) {
+                            [.action("New clone of \(app.name)\u{2026}", isEnabled: !state.isProcessing) {
                                 state.requestNewClone(from: URL(fileURLWithPath: app.path))
-                            }
+                            }]
                         }
                     }
                 }

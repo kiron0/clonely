@@ -45,11 +45,7 @@ public enum BundleCopy {
     }
 
     public static func clearCopyAttributes(at copy: URL) {
-        func clear(_ path: URL) { removexattr(path.path, quarantine, XATTR_NOFOLLOW) }
-        clear(copy)
-        files.enumerator(at: copy, includingPropertiesForKeys: [])?.forEach { entry in
-            if let item = entry as? URL { clear(item) }
-        }
+        FolderWalk.visit(copy) { path, _ in removexattr(path, quarantine, XATTR_NOFOLLOW) }
     }
 
     static func awaitsFirstOpen(quarantine record: String) -> Bool {

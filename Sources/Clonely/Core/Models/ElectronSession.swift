@@ -25,10 +25,15 @@ public struct ElectronSession {
         if sourceID == DiscordLauncher.bundleID { return ["DISCORD_USER_DATA_DIR": browserData.path] }
         if isVSCode { return CodeEditor.environment(in: root) }
         if sourceID == ClaudeCode.bundleID { return ClaudeCode.environment(in: root) }
-        if sourceID == "com.openai.codex" || exists(app.appending(path: "Contents/Resources/codex-cli").path) {
-            return ["CODEX_HOME": root.appending(path: "codex-home").path]
-        }
-        return [:]
+        return hasCodex(app, exists) ? ["CODEX_HOME": root.appending(path: "codex-home").path] : [:]
+    }
+
+    public func launchFlags(for app: URL, fileExists exists: (String) -> Bool) -> [String: String] {
+        hasCodex(app, exists) ? ["CODEX_ELECTRON_SKIP_COMPUTER_USE_CANONICAL_REFRESH": "1"] : [:]
+    }
+
+    private func hasCodex(_ app: URL, _ exists: (String) -> Bool) -> Bool {
+        sourceID == "com.openai.codex" || exists(app.appending(path: "Contents/Resources/codex-cli").path)
     }
 
     public func prepareFolders() throws {

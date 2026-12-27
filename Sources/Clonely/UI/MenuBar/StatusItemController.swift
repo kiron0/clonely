@@ -25,6 +25,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         Publishers.CombineLatest(preferences.$showsRunningCount, state.$running)
             .sink { [weak self] showsCount, running in self?.setCount(showsCount ? running.count : 0) }
             .store(in: &subscriptions)
+        MenuPresenter.shared.$isOpen
+            .sink { [weak self] isOpen in self?.menuChanged(isOpen) }
+            .store(in: &subscriptions)
+    }
+
+    private func menuChanged(_ isOpen: Bool) {
+        popover?.behavior = isOpen ? .applicationDefined : .transient
+        if !isOpen, !NSApp.isActive { closePanel() }
     }
 
     func togglePanel(from button: NSView? = nil) {

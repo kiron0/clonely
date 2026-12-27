@@ -8,7 +8,7 @@ enum ClonelyConfig {
     static let coffeeURL = URL(string: "https://buymeacoffee.com/_thk")!
     static let issuesURL = URL(string: "https://github.com/kiron0/clonely/issues/new")!
     static let changelogURL = URL(string: "https://github.com/kiron0/clonely/releases")!
-    static let latestReleaseURL = URL(string: "https://api.github.com/repos/kiron0/clonely/releases/latest")!
+    static let latestReleaseURL = URL(string: "https://github.com/kiron0/clonely/releases/latest")!
 
     static let siblings: [(name: String, summary: String, url: URL)] = [
         ("QuitX", "Quit apps and clean up from the menu bar", URL(string: "https://quitx.kiron.dev")!),

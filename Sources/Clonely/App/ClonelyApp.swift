@@ -36,12 +36,14 @@ struct ClonelyApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates\u{2026}") {
                     lifecycle.showMainWindow()
-                    state.open(.settings(.about))
-                    Task { await releaseMonitor.requestLatestRelease() }
+                    state.checkForUpdates(with: releaseMonitor)
                 }
             }
             CommandGroup(replacing: .newItem) {
-                Button("New Clone\u{2026}") { state.requestNewClone() }
+                Button("New Clone\u{2026}") {
+                    lifecycle.showMainWindow()
+                    state.requestNewClone()
+                }
                     .keyboardShortcut("n")
                     .disabled(state.isProcessing)
                 Button("Restore Backup\u{2026}") {
@@ -51,7 +53,7 @@ struct ClonelyApp: App {
                 .disabled(state.isProcessing)
             }
             NavigationCommands(state: state) { lifecycle.showMainWindow() }
-            CloneCommands(state: state)
+            CloneCommands(state: state) { lifecycle.showMainWindow() }
             CommandGroup(replacing: .help) {
                 HelpMenuItems { lifecycle.showMainWindow() }.environmentObject(state)
             }
@@ -83,6 +85,7 @@ private struct NavigationCommands: Commands {
 
 private struct CloneCommands: Commands {
     @ObservedObject var state: MainViewModel
+    let showWindow: () -> Void
 
     var body: some Commands {
         CommandMenu("Clone") {
@@ -102,14 +105,19 @@ private struct CloneCommands: Commands {
             Button("Show Data Folder") { clone.map(state.showProfileInFinder) }
                 .disabled(clone == nil)
             Divider()
-            Button("Duplicate\u{2026}") { clone.map(state.requestDuplicate) }
+            Button("Duplicate\u{2026}") { request(state.requestDuplicate) }
                 .disabled(clone == nil || state.isProcessing)
-            Button("Back Up\u{2026}") { clone.map(state.requestBackup) }
+            Button("Back Up\u{2026}") { request(state.requestBackup) }
                 .disabled(clone == nil || state.isProcessing)
             Divider()
-            Button("Delete\u{2026}") { clone.map(state.requestDelete) }
+            Button("Delete\u{2026}") { request(state.requestDelete) }
                 .disabled(clone == nil || state.isProcessing)
         }
+    }
+
+    private func request(_ action: (Clone) -> Void) {
+        showWindow()
+        state.selectedClone.map(action)
     }
 }
 

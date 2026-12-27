@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kiron0/clonely/actions/workflows/ci.yml"><img src="https://github.com/kiron0/clonely/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
+  <a href="https://github.com/kiron0/clonely/actions/workflows/ci.yml"><img src="https://github.com/kiron0/clonely/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="CI Status" /></a>
   <img src="https://img.shields.io/badge/macOS-13.0%2B-black?logo=apple" alt="macOS 13+" />
   <img src="https://img.shields.io/badge/Swift-5.10-orange?logo=swift" alt="Swift 5.10" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license" /></a>
@@ -42,13 +42,13 @@
 
 - Stay signed in to two or more accounts of the same app, side by side.
 - Use the stable Discord desktop app with separate profiles. Allow about 2 GB per clone for Discord’s downloads.
-- Give each clone its own name and icon: the original, a badge with a letter such as W or P, or your own image.
+- Give each clone its own name and icon: the original, a badge with a letter such as W or P, or your own image. With Discord, the Dock may show Discord’s own name and icon.
 - Open, show and quit clones from the overview, the menu bar panel or a keyboard shortcut.
 - Pick a light or dark theme, a background, and how Clonely starts.
 - Clone another supported app in one click, or drop it onto the window.
-- Get sign-in links back in the app that started them.
-- Keep clones up to date with the original app; each one updates when it opens.
-- Share the app’s files with the original on disk, thanks to APFS cloning. A clone’s own data grows as you use it.
+- Get browser sign-ins back in the copy you used last. Discord links are left to macOS.
+- Keep clones up to date with the original app; each one updates when it opens. Discord clones get new versions from Discord instead.
+- Share the app’s files with the original on disk, thanks to APFS cloning. Only Discord downloads its own copy. A clone’s own data grows as you use it.
 - Delete a clone with or without its data. Everything goes to the Trash.
 - Optional: duplicate a clone, or back it up to one password-protected file.
 
@@ -59,7 +59,17 @@
 
 ## How it works
 
-Cloning, signing, data folders, sign-in links and updates are explained in [How Clonely works](https://clonely.kiron.dev/docs/how-it-works). Read the [limits and known quirks](https://clonely.kiron.dev/docs/limits) too.
+Cloning, signing, data folders, sign-in links and updates are explained in [How Clonely works](https://clonely.kiron.dev/docs/how-it-works). See [limits and known quirks](https://clonely.kiron.dev/docs/limits) for the full list.
+
+## Limits
+
+A clone is signed on your Mac, not by the app’s maker, so features that check for the maker’s signature only work in the original app:
+
+- **Any app**: passkeys, hardware security keys and Microsoft work sign-in. Sign in with email or Google instead.
+- **ChatGPT**: Skydive, Computer Use, ChatGPT Dot, tasks on this Mac, built-in app tools and push notifications. Chats work.
+- **Claude**: Local devices.
+
+New clone and each clone’s page list the limits of that app. Use the original for the account that needs one of these features.
 
 ## Install
 

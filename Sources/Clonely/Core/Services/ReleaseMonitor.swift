@@ -26,6 +26,7 @@ public final class ReleaseMonitor: ObservableObject {
     private let service: ReleaseProvider
     private let installed: String
     private let clock: () -> Date
+    private var wasAsked = false
 
     public init(provider service: ReleaseProvider, installed: String, preferences storage: UserDefaults = .standard,
                 clock: @escaping () -> Date = { Date() }) {
@@ -52,14 +53,16 @@ public final class ReleaseMonitor: ObservableObject {
     public func requestLatestRelease() async { await loadPublication(manual: true) }
 
     private func loadPublication(manual: Bool) async {
+        if manual { wasAsked = true }
         if lookupState == .checking { return }
         lookupState = .checking
         preferences.set(clock(), forKey: Self.checkedKey)
+        defer { wasAsked = false }
         do {
             let latest = try await service.fetchPublication()
             let newer = ReleaseTag.supersedes(latest.version, installed: installed)
             let hidden = preferences.string(forKey: Self.hiddenKey) == latest.version
-            let show = manual || (pollsForReleases && !hidden)
+            let show = wasAsked || (pollsForReleases && !hidden)
             offer = newer && show ? latest : nil
             lookupState = newer ? .idle : .current
         } catch {

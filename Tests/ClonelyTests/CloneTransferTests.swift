@@ -237,4 +237,96 @@ final class CloneTransferTests: BundleTestCase {
         XCTAssertFalse(fm.fileExists(atPath: folder.path))
         XCTAssertTrue(fm.fileExists(atPath: root.appendingPathComponent("kept/data/a").path))
     }
+
+    func testLinksThatStayInsideTheCloneAreCopiedAsFiles() throws {
+        let clone = try makeClone()
+        let source = clone.browserData.deletingLastPathComponent()
+        try put("skill", at: "claude-config/plugins/shared/SKILL.md", in: source)
+        try put("outside", at: "secret.txt", in: tmp)
+        let plugins = source.appendingPathComponent("claude-config/plugins")
+        try fm.createSymbolicLink(atPath: plugins.appendingPathComponent("SKILL.md").path, withDestinationPath: "shared/SKILL.md")
+        try fm.createSymbolicLink(atPath: plugins.appendingPathComponent("folder").path, withDestinationPath: "shared")
+        try fm.createSymbolicLink(atPath: plugins.appendingPathComponent("shared/loop").path, withDestinationPath: "..")
+        try fm.createSymbolicLink(atPath: plugins.appendingPathComponent("gone").path, withDestinationPath: "missing")
+        try fm.createSymbolicLink(at: plugins.appendingPathComponent("outside"), withDestinationURL: tmp.appendingPathComponent("secret.txt"))
+        try fm.createSymbolicLink(atPath: source.appendingPathComponent("user-data").path, withDestinationPath: "data")
+
+        let copy = root.appendingPathComponent("copy")
+        try CloneTransfer.copyData(from: source, to: copy)
+        try CloneBackup.write(clone, password: password, to: backup, workRoot: root)
+        try CloneTransfer.withWorkFolder(in: root) { work in
+            let restored = try CloneBackup.open(backup, password: password, in: work).contents
+            for folder in [copy, restored] {
+                XCTAssertEqual(readFixture("claude-config/plugins/SKILL.md", in: folder), "skill")
+                XCTAssertEqual(readFixture("claude-config/plugins/folder/SKILL.md", in: folder), "skill")
+                for path in ["shared/loop", "folder/loop", "gone", "outside"] {
+                    XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("claude-config/plugins/\(path)").path), path)
+                }
+                XCTAssertFalse(fm.fileExists(atPath: folder.appendingPathComponent("user-data").path))
+                XCTAssertNil(try? fm.destinationOfSymbolicLink(atPath: folder.appendingPathComponent("claude-config/plugins/SKILL.md").path))
+            }
+        }
+    }
+
+    func testSettingsOfACopyPointToItsOwnFolder() throws {
+        let copy = root.appendingPathComponent("copy")
+        let old = "/Users/someone/Library/Application Support/Clonely/studio"
+        let escaped = old.replacingOccurrences(of: "/", with: "\\/")
+        let texts = [
+            "claude-config/plugins/installed_plugins.json": "{\"a\":\"\(old)/claude-config/x\",\"b\":\"\(old)-2/x\"}",
+            "claude-config/settings.json": "{\"a\":\"\(escaped)\\/claude-config\"}",
+            "claude-config/.claude.json": "{\"a\":\"\(old)/claude-config\"}",
+            "codex-home/config.toml": "a = \"\(old)/codex-home\"",
+            "data/config.json": "\(old)/data",
+        ]
+        for (path, text) in texts { try put(text, at: path, in: copy) }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy.appendingPathComponent("claude-config/.claude.json").path)
+        try CloneTransfer.redirectPaths(in: copy, from: old)
+
+        let new = copy.path
+        XCTAssertEqual(readFixture("claude-config/plugins/installed_plugins.json", in: copy),
+                       "{\"a\":\"\(new)/claude-config/x\",\"b\":\"\(old)-2/x\"}")
+        XCTAssertEqual(readFixture("claude-config/settings.json", in: copy),
+                       "{\"a\":\"\(new.replacingOccurrences(of: "/", with: "\\/"))\\/claude-config\"}")
+        XCTAssertEqual(readFixture("claude-config/.claude.json", in: copy), "{\"a\":\"\(new)/claude-config\"}")
+        XCTAssertEqual(readFixture("codex-home/config.toml", in: copy), "a = \"\(new)/codex-home\"")
+        XCTAssertEqual(readFixture("data/config.json", in: copy), "\(old)/data")
+        let mode = try fm.attributesOfItem(atPath: copy.appendingPathComponent("claude-config/.claude.json").path)[.posixPermissions] as? Int
+        XCTAssertEqual(mode, 0o600)
+    }
+
+    func testBackupRemembersTheFolderItCameFrom() throws {
+        let clone = try makeClone()
+        try CloneBackup.write(clone, password: password, to: backup, workRoot: root)
+        try CloneTransfer.withWorkFolder(in: root) { work in
+            let opened = try CloneBackup.open(backup, password: password, in: work)
+            XCTAssertEqual(opened.manifest.folder, clone.browserData.deletingLastPathComponent().path)
+        }
+    }
+
+    func testFoldersWithoutAnythingSpecialKeepEveryFile() throws {
+        let source = tmp.appendingPathComponent("many")
+        for index in 0..<30 { try put("\(index)", at: "claude-config/projects/p\(index % 3)/f\(index).jsonl", in: source) }
+        try put("junk", at: "claude-config/projects/p1/.DS_Store", in: source)
+        try fm.createSymbolicLink(at: source.appendingPathComponent("claude-config/projects/p2/out"), withDestinationURL: tmp)
+        let copy = root.appendingPathComponent("many")
+        try CloneTransfer.copyData(from: source, to: copy)
+        for index in 0..<30 { XCTAssertEqual(readFixture("claude-config/projects/p\(index % 3)/f\(index).jsonl", in: copy), "\(index)") }
+        for path in ["p1/.DS_Store", "p2/out"] { XCTAssertFalse(fm.fileExists(atPath: copy.appendingPathComponent("claude-config/projects/\(path)").path), path) }
+        XCTAssertEqual(try fm.attributesOfItem(atPath: copy.path)[.posixPermissions] as? Int, 0o700)
+        try put("new", at: "claude-config/projects/p0/f0.jsonl", in: copy)
+        XCTAssertEqual(readFixture("claude-config/projects/p0/f0.jsonl", in: source), "0")
+    }
+
+    func testHalfReplacedChatGPTHelpersStayOutOfCopies() throws {
+        let source = tmp.appendingPathComponent("chatgpt")
+        for path in ["codex-home/computer-use/.refresh-a1/previous.app/x", "codex-home/skydive/.refresh-b2/Skydive.app/x",
+                     "codex-home/computer-use/config.json", "codex-home/projects/.refresh-notes/x"] { try put("x", at: path, in: source) }
+        let copy = root.appendingPathComponent("chatgpt")
+        try CloneTransfer.copyData(from: source, to: copy)
+        XCTAssertNil(readFixture("codex-home/computer-use/.refresh-a1/previous.app/x", in: copy))
+        XCTAssertNil(readFixture("codex-home/skydive/.refresh-b2/Skydive.app/x", in: copy))
+        XCTAssertEqual(readFixture("codex-home/computer-use/config.json", in: copy), "x")
+        XCTAssertEqual(readFixture("codex-home/projects/.refresh-notes/x", in: copy), "x")
+    }
 }

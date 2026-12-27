@@ -22,12 +22,24 @@ struct SystemTool {
 
 public enum LocalSignature {
     public static func isIntact(_ location: URL, includingNestedCode deep: Bool = false) -> Bool {
+        isIntact(location, checking: deep ? kSecCSCheckNestedCode | kSecCSCheckAllArchitectures : 0)
+    }
+
+    static func isIntact(_ location: URL, checking nested: UInt32) -> Bool {
         var reference: SecStaticCode?
         let result = SecStaticCodeCreateWithPath(location as CFURL, [], &reference)
         guard result == noErr, let signed = reference else { return false }
-        let nested = deep ? kSecCSCheckNestedCode | kSecCSCheckAllArchitectures : 0
         let policy = SecCSFlags(rawValue: nested | kSecCSStrictValidate)
         return SecStaticCodeCheckValidity(signed, policy, nil) == noErr
+    }
+
+    static func signLocally(_ items: [URL]) throws {
+        let lock = NSLock()
+        var problem: Error?
+        DispatchQueue.concurrentPerform(iterations: items.count) { index in
+            do { try signLocally(items[index]) } catch { lock.withLock { problem = problem ?? error } }
+        }
+        if let problem { throw problem }
     }
 
     public static func signLocally(_ item: URL) throws {

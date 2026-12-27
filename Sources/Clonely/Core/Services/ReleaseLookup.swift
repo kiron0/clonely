@@ -39,46 +39,34 @@ public struct GitHubReleases: ReleaseProvider {
     private let endpoint: URLRequest
 
     public init(endpoint location: URL, client: URLSession = .init(configuration: .ephemeral)) {
-        var query = URLRequest(url: location, timeoutInterval: 15)
-        query.allHTTPHeaderFields = ["User-Agent": "Clonely", "Accept": "application/vnd.github+json"]
-        query.httpShouldHandleCookies = false
-        self.endpoint = query
+        self.endpoint = Self.request(for: location)
         self.client = client
     }
 
-    private struct Publication: Decodable {
-        let tagName: String
-        let htmlUrl: URL
-        let draft, prerelease: Bool?
+    static func request(for location: URL) -> URLRequest {
+        var query = URLRequest(url: location, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        query.httpMethod = "HEAD"
+        query.setValue("Clonely", forHTTPHeaderField: "User-Agent")
+        query.httpShouldHandleCookies = false
+        return query
     }
 
-    static func decodeResponse(_ payload: Data) throws -> PublishedRelease {
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let item = try? decoder.decode(Publication.self, from: payload),
-              item.draft != true, item.prerelease != true else {
-            throw ReleaseLookupError.invalidPublication("Expected a published release")
-        }
-        let link = item.htmlUrl
-        guard link.scheme == "https", link.host == "github.com", link.user == nil else {
-            throw ReleaseLookupError.invalidPublication("Expected a GitHub release page")
-        }
-        return .init(tag: ReleaseTag.tag(item.tagName), page: link)
-    }
-
-    static func publication(from bytes: Data, response: URLResponse) throws -> PublishedRelease {
+    static func publication(at response: URLResponse) throws -> PublishedRelease {
         let http = response as? HTTPURLResponse
-        if http?.statusCode == 429 || (http?.statusCode == 403 && http?.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0") {
-            throw ReleaseLookupError.requestThrottled
-        }
-        guard http?.statusCode == 200 else {
+        if http?.statusCode == 429 { throw ReleaseLookupError.requestThrottled }
+        guard http?.statusCode == 200, let page = http?.url else {
             throw ReleaseLookupError.invalidPublication("Release request failed")
         }
-        return try decodeResponse(bytes)
+        let path = page.pathComponents
+        guard page.scheme == "https", page.host == "github.com", page.user == nil,
+              path.count == 6, path[3] == "releases", path[4] == "tag", ReleaseTag.versionParts(path[5]) != nil else {
+            throw ReleaseLookupError.invalidPublication("Expected a GitHub release page")
+        }
+        return .init(tag: ReleaseTag.tag(path[5]), page: page)
     }
 
     public func fetchPublication() async throws -> PublishedRelease {
-        let (bytes, reply) = try await client.data(for: endpoint)
-        return try Self.publication(from: bytes, response: reply)
+        let (_, reply) = try await client.data(for: endpoint)
+        return try Self.publication(at: reply)
     }
 }

@@ -16,11 +16,11 @@ struct ClonesTabView: View {
         }
         SettingsSection(title: "While they are open") {
             SettingsToggle(title: "Keep sign-in links with the app you\u{2019}re using",
-                           detail: "A sign-in that opens your browser comes back to the app that started it",
+                           detail: "A sign-in that opens your browser returns to the copy you used last. Discord isn\u{2019}t included.",
                            isOn: $preferences.routesLinks)
             SettingsDivider()
             SettingsToggle(title: "Offer to relaunch after an update",
-                           detail: "When the original app updates, Clonely asks before relaunching an open clone",
+                           detail: "When the original app updates, Clonely asks before relaunching an open clone. Discord isn\u{2019}t included.",
                            isOn: $preferences.suggestsRelaunch)
         }
     }

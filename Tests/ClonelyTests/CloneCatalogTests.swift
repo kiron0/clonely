@@ -29,6 +29,22 @@ final class CloneCatalogTests: BundleTestCase {
         XCTAssertEqual(apps.map(\.cloneCount), [1, 2])
     }
 
+    func testSortingBySizeMovesTheAppsAndTheirClones() {
+        let clones = [
+            sampleProfile("chat", app: "ChatGPT", applicationID: "com.x.chat"),
+            sampleProfile("home", app: "Claude", applicationID: "com.x.claude"),
+            sampleProfile("work", app: "Claude", applicationID: "com.x.claude"),
+            sampleProfile("new", app: "Slack", applicationID: "com.x.slack"),
+        ]
+        func arranged(_ order: CloneOrder, _ sizes: [String: Int64]) -> [[String]] {
+            order.arrange(clones, sizes: sizes).map { [$0.app.name] + $0.clones.map(\.name) }
+        }
+        let sizes: [String: Int64] = ["chat": 800, "home": 500, "work": 700]
+        XCTAssertEqual(arranged(.name, sizes), [["ChatGPT", "chat"], ["Claude", "home", "work"], ["Slack", "new"]])
+        XCTAssertEqual(arranged(.size, sizes), [["Claude", "work", "home"], ["ChatGPT", "chat"], ["Slack", "new"]])
+        XCTAssertEqual(arranged(.size, [:]), arranged(.name, [:]))
+    }
+
     func testSuggestedNameSkipsTakenNumbers() {
         XCTAssertEqual(CloneNaming.suggestion(sourceTitle: "Claude", existing: []), "Claude 2")
         XCTAssertEqual(CloneNaming.suggestion(sourceTitle: "Claude", existing: ["claude 2", "Claude 3"]), "Claude 4")

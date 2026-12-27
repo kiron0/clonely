@@ -2,12 +2,14 @@ import XCTest
 @testable import ClonelyKit
 
 final class ReleaseParsingTests: XCTestCase {
+    private func reply(_ page: String, _ code: Int = 200) throws -> HTTPURLResponse {
+        try XCTUnwrap(HTTPURLResponse(url: try XCTUnwrap(URL(string: page)), statusCode: code, httpVersion: nil, headerFields: nil))
+    }
+
     func testUpdateLimitIsDistinctFromOtherFailures() throws {
-        let endpoint = try XCTUnwrap(URL(string: "https://api.github.com/repos/kiron0/clonely/releases/latest"))
-        for (code, remaining, limited) in [(429, "1", true), (403, "0", true), (403, "2", false), (500, "0", false)] {
-            let reply = try XCTUnwrap(HTTPURLResponse(url: endpoint, statusCode: code, httpVersion: nil,
-                                                     headerFields: ["x-ratelimit-remaining": remaining]))
-            XCTAssertThrowsError(try GitHubReleases.publication(from: Data(), response: reply)) { error in
+        let page = "https://github.com/kiron0/clonely/releases/tag/v3.1"
+        for (code, limited) in [(429, true), (403, false), (404, false), (500, false)] {
+            XCTAssertThrowsError(try GitHubReleases.publication(at: try reply(page, code))) { error in
                 XCTAssertEqual((error as? ReleaseLookupError) == .requestThrottled, limited)
             }
         }
@@ -24,20 +26,23 @@ final class ReleaseParsingTests: XCTestCase {
         }
     }
 
-    func testOnlyPublishedReleasesWithGitHubLinksAreAccepted() throws {
+    func testTheVersionComesFromTheAddressOfTheLatestRelease() throws {
         let page = "https://github.com/kiron0/clonely/releases/tag/v3.1"
-        func decode(_ variant: [String: Any]) throws -> PublishedRelease {
-            let fields: [String: Any] = ["html_url": page, "tag_name": "v3.1"]
-            let input = try JSONSerialization.data(withJSONObject: fields.merging(variant) { _, new in new })
-            return try GitHubReleases.decodeResponse(input)
-        }
-        let published = try decode(["draft": false, "prerelease": false])
+        let published = try GitHubReleases.publication(at: try reply(page))
         XCTAssertEqual(published.version, "3.1")
         XCTAssertEqual(published.url.absoluteString, page)
-        for flag in ["draft", "prerelease"] { XCTAssertThrowsError(try decode([flag: true])) }
-        for unsafe in ["file:///tmp/example", "http://github.com/a", "https://github.com.example.org", "https://x@github.com"] {
-            XCTAssertThrowsError(try decode(["html_url": unsafe]))
+        for unusable in ["https://github.com/kiron0/clonely/releases", "https://github.com/kiron0/clonely/releases/latest",
+                         "https://github.com/kiron0/clonely/releases/tag/nightly", "http://github.com/kiron0/clonely/releases/tag/v3.1",
+                         "https://github.com.example.org/kiron0/clonely/releases/tag/v3.1", "https://x@github.com/kiron0/clonely/releases/tag/v3.1",
+                         "https://github.com/login?return_to=/kiron0/clonely/releases/tag/v3.1"] {
+            XCTAssertThrowsError(try GitHubReleases.publication(at: try reply(unusable)), unusable)
         }
-        XCTAssertThrowsError(try GitHubReleases.decodeResponse(Data([255])))
+    }
+
+    func testTheLookupAvoidsTheLimitedService() {
+        let request = GitHubReleases.request(for: URL(string: "https://github.com/kiron0/clonely/releases/latest")!)
+        XCTAssertEqual(request.httpMethod, "HEAD")
+        XCTAssertEqual(request.timeoutInterval, 15)
+        XCTAssertFalse(request.httpShouldHandleCookies)
     }
 }

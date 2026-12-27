@@ -211,34 +211,54 @@ struct FlowLayout: Layout {
     }
 }
 
-struct CloneActions: View {
-    @EnvironmentObject private var state: MainViewModel
-    let clone: Clone
-    var showWindow: () -> Void = {}
+extension MainViewModel {
+    func menu(for clone: Clone, showWindow: @escaping () -> Void = {}) -> [MenuEntry] {
+        let isOpen = running.contains(clone.profileKey)
+        var entries: [MenuEntry] = [.action(isOpen ? "Show" : "Open") { self.openProfile(clone) }]
+        if isOpen { entries.append(.action("Quit") { Task { await self.closeProfile(clone) } }) }
+        entries += [
+            .action("Details") { showWindow(); self.open(.clone(clone.profileKey)) },
+            .divider,
+            .action("Show in Finder") { self.revealApp(clone) },
+            .action("Show data folder") { self.showProfileInFinder(clone) },
+        ]
+        if !clone.linkSchemes.isEmpty {
+            entries.append(.submenu("Open sign-in links with", [
+                .action(clone.name) { self.assignLinks(to: clone) },
+                .action("Original \(clone.sourceTitle)") { self.restoreSourceLinks(clone) },
+            ]))
+        }
+        return entries + [
+            .divider,
+            .action("Duplicate\u{2026}", isEnabled: !isProcessing) { showWindow(); self.requestDuplicate(clone) },
+            .action("Back up\u{2026}", isEnabled: !isProcessing) { showWindow(); self.requestBackup(clone) },
+            .divider,
+            .action("Delete\u{2026}", isDanger: true, isEnabled: !isProcessing) { showWindow(); self.requestDelete(clone) },
+        ]
+    }
+}
 
-    private var isOpen: Bool { state.running.contains(clone.profileKey) }
+struct Spinner: View {
+    var size: CGFloat = 16
+    @Environment(\.accessibilityReduceMotion) private var systemReducesMotion
+    @Environment(\.prefersStillness) private var prefersStillness
 
     var body: some View {
-        Button(isOpen ? "Show" : "Open") { state.openProfile(clone) }
-        if isOpen {
-            Button("Quit") { Task { await state.closeProfile(clone) } }
-        }
-        Button("Details") { showWindow(); state.open(.clone(clone.profileKey)) }
-        Divider()
-        Button("Show in Finder") { state.revealApp(clone) }
-        Button("Show Data Folder") { state.showProfileInFinder(clone) }
-        if !clone.linkSchemes.isEmpty {
-            Menu("Open Sign-In Links With") {
-                Button(clone.name) { state.assignLinks(to: clone) }
-                Button("Original \(clone.sourceTitle)") { state.restoreSourceLinks(clone) }
+        let isStill = systemReducesMotion || prefersStillness
+        TimelineView(.animation) { context in
+            let turns = context.date.timeIntervalSinceReferenceDate / (isStill ? 2 : 0.9)
+            let phase = turns - turns.rounded(.down)
+            ZStack {
+                Circle().stroke(Palette.borderStrong, lineWidth: 2)
+                Circle().trim(from: 0, to: 0.3)
+                    .stroke(Palette.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(isStill ? -90 : phase * 360))
+                    .opacity(isStill ? 0.35 + 0.65 * abs(cos(phase * .pi)) : 1)
             }
         }
-        Divider()
-        Button("Duplicate\u{2026}") { showWindow(); state.requestDuplicate(clone) }.disabled(state.isProcessing)
-        Button("Back Up\u{2026}") { showWindow(); state.requestBackup(clone) }.disabled(state.isProcessing)
-        Divider()
-        Button("Delete\u{2026}", role: .destructive) { showWindow(); state.requestDelete(clone) }
-            .disabled(state.isProcessing)
+        .padding(1)
+        .frame(width: size, height: size)
+        .accessibilityRepresentation { ProgressView() }
     }
 }
 

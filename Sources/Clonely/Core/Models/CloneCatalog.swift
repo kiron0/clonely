@@ -31,6 +31,29 @@ public struct SourceApp: Equatable, Identifiable {
     }
 }
 
+public struct CloneGroup: Identifiable {
+    public let app: SourceApp
+    public let clones: [Clone]
+    public var id: String { app.id }
+}
+
+public enum CloneOrder: String, CaseIterable {
+    case name = "Name"
+    case size = "Data size"
+
+    public func arrange(_ clones: [Clone], sizes: [String: Int64]) -> [CloneGroup] {
+        let groups = SourceApp.groupedSources(from: clones).map { app in
+            CloneGroup(app: app, clones: clones.filter { $0.sourceID == app.applicationID })
+        }
+        guard self == .size else { return groups }
+        func size(_ clone: Clone) -> Int64 { sizes[clone.profileKey] ?? 0 }
+        func total(_ group: CloneGroup) -> Int64 { group.clones.reduce(0) { $0 + size($1) } }
+        return groups
+            .map { CloneGroup(app: $0.app, clones: $0.clones.sorted { size($0) > size($1) }) }
+            .sorted { total($0) > total($1) }
+    }
+}
+
 public extension Clone {
     var sourceTitle: String {
         URL(fileURLWithPath: sourcePath).deletingPathExtension().lastPathComponent

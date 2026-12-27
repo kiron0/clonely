@@ -66,19 +66,17 @@ struct AboutTabView: View {
                     Text("Clonely").heading(.dialog)
                     Text("Run a second copy of an app, with its own sign-in").font(Typeface.body(.small)).foregroundStyle(Palette.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(status).font(Typeface.body(.caption)).foregroundStyle([.unreachable, .throttled].contains(releaseMonitor.lookupState) ? Palette.warning : Palette.faint)
+                    Text(status).font(Typeface.body(.caption)).foregroundStyle(Palette.faint)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
-                if releaseMonitor.lookupState == .checking { ProgressView().controlSize(.small) }
                 if let update = releaseMonitor.offer {
                     Button("Download \(update.version)") { NSWorkspace.shared.open(update.url) }
                         .buttonStyle(PillButtonStyle(kind: .primary))
                 } else {
-                    Button("Check for updates") { Task { await releaseMonitor.requestLatestRelease() } }
+                    Button("Check for updates") { state.checkForUpdates(with: releaseMonitor) }
                         .buttonStyle(PillButtonStyle(kind: .primary))
-                        .disabled(releaseMonitor.lookupState == .checking)
                 }
             }
         }
@@ -88,13 +86,7 @@ struct AboutTabView: View {
 
     private var status: String {
         if let update = releaseMonitor.offer { return "Version \(update.version) is available." }
-        switch releaseMonitor.lookupState {
-        case .idle: return "Version \(ClonelyConfig.releaseNumber)"
-        case .checking: return "Checking\u{2026}"
-        case .current: return "Version \(ClonelyConfig.releaseNumber) is the latest"
-        case .throttled: return "GitHub is limiting update checks. Try again in an hour."
-        case .unreachable: return "Couldn\u{2019}t reach the release page. Try again later."
-        }
+        return "Version \(ClonelyConfig.releaseNumber)\(releaseMonitor.lookupState == .current ? " is the latest" : "")"
     }
 
     private var footer: some View {

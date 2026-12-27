@@ -20,6 +20,7 @@ struct NewCloneView: View {
     @State private var firstClone: Clone?
     @State private var kept: [KeptData] = []
     @State private var usesKeptData = false
+    @State private var query = ""
 
     init(request: NewCloneRequest, dismiss: @escaping () -> Void) {
         self.request = request
@@ -27,8 +28,9 @@ struct NewCloneView: View {
         _icon = State(initialValue: IconDraft(mode: ConfigStore.shared.startingIcon(forFirstClone: request.isFirst)))
     }
 
-    private var supported: [AppSupport] { (state.installedApps + extraApps).filter(\.isSupported) }
-    private var unsupported: [AppSupport] { (state.installedApps + extraApps).filter { !$0.isSupported } }
+    private var apps: [AppSupport] { state.installedApps + extraApps.filter { !state.installedApps.map(\.id).contains($0.id) } }
+    private var supported: [AppSupport] { apps.filter { $0.isSupported && $0.matches(query) } }
+    private var unsupported: [AppSupport] { apps.filter { !$0.isSupported && $0.matches(query) } }
     private var sourceURL: URL? { choice.flatMap { $0.isSupported ? $0.url : nil } }
     private var iconChoice: ArtworkChoice? { icon.choice(for: trimmedName, of: choice?.name ?? "") }
     private var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
@@ -37,9 +39,10 @@ struct NewCloneView: View {
     private var reusedData: KeptData? { usesKeptData ? keptMatch : nil }
     private var start: String { reusedData == nil ? "starts signed out" : "starts with the data you kept" }
 
-    private var discordNotice: String? {
-        guard choice?.applicationID == DiscordLauncher.bundleID else { return nil }
-        return "Each clone downloads its own copy of Discord on first open. Allow about 2 GB per clone. The Dock may show the Discord icon."
+    private var notes: String? {
+        guard let choice, choice.isSupported, let id = choice.applicationID else { return nil }
+        let lines = AppNotes.lines(for: choice.url, applicationID: id)
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private var chosenFirstApp: URL? {
@@ -75,7 +78,7 @@ struct NewCloneView: View {
             HStack(spacing: 16) {
                 FileIcon(path: app.path, size: 56)
                 title("Clone \(app.deletingPathExtension().lastPathComponent)",
-                      detail: discordNotice ?? "It \(start), with its own settings. The original isn\u{2019}t changed.")
+                      detail: "It \(start), with its own settings. The original isn\u{2019}t changed.")
             }
         } else {
             title("New clone", detail: "A second copy of an app, with its own sign-in and settings")
@@ -95,7 +98,7 @@ struct NewCloneView: View {
     }
 
     private var form: some View {
-        FormDialog(revealing: problem) {
+        FormDialog(revealing: problem, result: chosenFirstApp == nil ? choice?.id : nil) {
             VStack(alignment: .leading, spacing: 16) {
                 heading
                 VStack(alignment: .leading, spacing: 16) {
@@ -103,12 +106,14 @@ struct NewCloneView: View {
                         formField("App") { appPicker }
                         if let choice { verdict(on: choice) }
                     }
+                    if let notes { eligibilityNote(notes, glyph: .about, tint: Palette.muted, fill: Palette.surface) }
                     if let problem { eligibilityNote(problem, glyph: .warning, tint: Palette.danger, fill: Palette.dangerSoft).id(FormMark.problem) }
                     if sourceURL != nil {
                         formField("Name") {
                             InputField(prompt: "Claude Work", text: $name, startsFocused: true, onSubmit: submitProfile) {}
                             if !name.isEmpty, !isFinished { NameProblem(name: name) }
                         }
+                        .id(FormMark.result)
                         if keptMatch != nil { keptDataChoice }
                         formField("Icon") { IconEditorView(draft: $icon, name: trimmedName, sourceTitle: choice?.name ?? "", appPath: sourceURL?.path, currentPath: nil) }
                     }
@@ -118,7 +123,7 @@ struct NewCloneView: View {
         } footer: {
             HStack(spacing: 8) {
                 if state.isProcessing {
-                    ProgressView().controlSize(.small)
+                    Spinner()
                     Text("Creating\u{2026}").font(Typeface.body()).foregroundStyle(Palette.muted)
                 }
                 Spacer()
@@ -173,9 +178,10 @@ struct NewCloneView: View {
     @ViewBuilder
     private func verdict(on app: AppSupport) -> some View {
         if let obstacle = app.obstacle {
-            eligibilityNote(obstacle, glyph: .warning, tint: Palette.warning, fill: Palette.warningSoft)
+            eligibilityNote(obstacle, glyph: .warning, tint: Palette.warning, fill: Palette.warningSoft).id(FormMark.result)
         } else {
-            eligibilityNote(discordNotice ?? "\(app.name)\(app.version.map { " \($0)" } ?? "") can be cloned. The clone \(start) and takes almost no extra space. The original isn\u{2019}t changed.",
+            let sharesFiles = app.applicationID.map(AppNotes.sharesFiles) ?? true
+            eligibilityNote("\(app.name)\(app.version.map { " \($0)" } ?? "") can be cloned. The clone \(start)\(sharesFiles ? " and takes almost no extra space" : ""). The original isn\u{2019}t changed.",
                     glyph: .check, tint: Palette.accent, fill: Palette.accentSoft)
         }
     }
@@ -185,19 +191,27 @@ struct NewCloneView: View {
     }
 
     private var appPicker: some View {
-        ScrollViewReader { scroller in
-            appList.onChange(of: choice) { app in
-                if let app, !app.isSupported { scroller.scrollTo(app.id, anchor: .center) }
+        VStack(spacing: 8) {
+            InputField(prompt: "Search apps", text: $query, startsFocused: request.sourceURL == nil, canBeCleared: true, onSubmit: pickFirst) {
+                ClonelyGlyph(name: .search, size: 16)
             }
+            ScrollViewReader { scroller in
+                appList.onChange(of: choice) { app in
+                    if let app, !app.isSupported { scroller.scrollTo(app.id, anchor: .center) }
+                }
+            }
+            .frame(height: 247)
+            .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface) }
+            .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.border) }
         }
-        .frame(height: 247)
-        .background { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.surface) }
-        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.border) }
     }
 
     private var appList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
+                if supported.isEmpty, unsupported.isEmpty, !query.isEmpty {
+                    listCaption("No app is called \u{201C}\(query)\u{201D}. Choose Other to look elsewhere.")
+                }
                 grid {
                     ForEach(supported) { appTile($0) }
                     Button(action: chooseApp) {
@@ -209,16 +223,21 @@ struct NewCloneView: View {
                     .accessibilityLabel("Choose another app")
                 }
                 if !unsupported.isEmpty {
-                    Text("Can\u{2019}t be cloned. Click one to see why.")
-                        .font(Typeface.body(.caption))
-                        .foregroundStyle(Palette.faint)
-                        .padding(.horizontal, 8)
-                        .padding(.top, 8)
+                    listCaption("Can\u{2019}t be cloned. Click one to see why.")
                     grid { ForEach(unsupported) { appTile($0) } }
                 }
             }
             .padding(6)
         }
+    }
+
+    private func listCaption(_ text: String) -> some View {
+        Text(text)
+            .font(Typeface.body(.caption))
+            .foregroundStyle(Palette.faint)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.top, 8)
     }
 
     private func grid<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -260,8 +279,15 @@ struct NewCloneView: View {
             pick(found)
         } else {
             choice = nil
-            problem = "This is already a clone. Choose the original app instead."
+            let isClonely = Bundle(url: app)?.bundleIdentifier == Bundle.main.bundleIdentifier
+            problem = isClonely ? "Clonely can\u{2019}t clone itself. Choose another app."
+                : "This is already a clone. Choose the original app instead."
         }
+    }
+
+    private func pickFirst() {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty, let app = supported.first ?? unsupported.first else { return }
+        pick(app)
     }
 
     private func pick(_ app: AppSupport) {

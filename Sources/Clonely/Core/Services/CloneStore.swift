@@ -72,6 +72,13 @@ public enum CloneStore {
         Self.size(ofFolder: item.browserData.deletingLastPathComponent())
     }
 
+    public static func allocatedBytes(of items: [Clone]) async -> [String: Int64] {
+        await withTaskGroup(of: (String, Int64).self) { group in
+            for item in items { group.addTask(priority: .utility) { (item.profileKey, allocatedBytes(of: item)) } }
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+        }
+    }
+
     public static func trashInstallation(_ item: Clone, removeProfile erase: Bool,
                               trash move: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
         guard acceptsProfileKey(item.profileKey) else { throw CloneStoreError.unsafeProfileKey(item.profileKey) }
@@ -86,7 +93,11 @@ public enum CloneStore {
                 catch { throw CloneStoreError.trashFailed(path.lastPathComponent) }
             }
         }
-        try discardIfPresent(item.installedBundle)
+        do { try KeptData.remember(item) } catch { PlainLanguage.record(error) }
+        do { try discardIfPresent(item.installedBundle) } catch {
+            KeptData.forget(item)
+            throw error
+        }
         AppRegistry.forget([item.installedBundle])
         if erase {
             let folder = item.browserData.deletingLastPathComponent()
@@ -109,12 +120,7 @@ public enum CloneStore {
     }
 
     public static func size(ofFolder folder: URL) -> Int64 {
-        let fields: Set<URLResourceKey> = [.totalFileAllocatedSizeKey]
-        let items = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(fields))
-        return items?.reduce(Int64.zero) { sum, item in
-            guard let path = item as? URL, let attributes = try? path.resourceValues(forKeys: fields) else { return sum }
-            return sum + Int64(attributes.totalFileAllocatedSize ?? 0)
-        } ?? 0
+        FolderWalk.allocatedSize(of: folder)
     }
 
     static let stagingPrefix = ".clonely-staging-"

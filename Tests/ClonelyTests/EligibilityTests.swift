@@ -75,4 +75,25 @@ final class EligibilityTests: BundleTestCase {
         XCTAssertEqual(apps[0].version, "1.0")
         XCTAssertTrue(try XCTUnwrap(apps[1].obstacle).hasPrefix("Native can\u{2019}t be cloned."))
     }
+
+    func testAppStoreAppsAreNamedAsSuchEvenWhenTheyAreNative() throws {
+        let native = try example("Chat", electron: false)
+        let receipt = native.appending(path: "Contents/_MASReceipt")
+        try TestBundles.directory(receipt)
+        try Data().write(to: receipt.appending(path: "receipt"))
+        rejection(native, .nativeAppStore("Chat"))
+        XCTAssertFalse(SourceInspectionError.nativeAppStore("Chat").explanation.contains("website"))
+    }
+
+    func testBrowsersPointToTheirProfiles() throws {
+        for id in ["com.google.Chrome", "com.google.Chrome.canary", "com.microsoft.edgemac.Beta", "com.brave.Browser", "org.mozilla.firefox"] {
+            let app = try TestBundles.createSampleBundle(named: id, applicationID: id, electron: false, in: tmp)
+            rejection(app, .browser(id))
+        }
+        let page = try TestBundles.createSampleBundle(named: "Mail", applicationID: "com.google.Chrome.app.abc", electron: false, in: tmp)
+        rejection(page, .unsupportedRuntime("Mail"))
+        XCTAssertEqual(SourceInspectionError.browser("Google Chrome").explanation,
+                       "Clonely doesn\u{2019}t support Google Chrome. For a second account, add a profile in Google Chrome.")
+        XCTAssertFalse(SourceInspectionError.unsupportedRuntime("Music").explanation.contains("sign-in"))
+    }
 }

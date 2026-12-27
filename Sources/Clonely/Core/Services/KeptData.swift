@@ -21,11 +21,19 @@ public struct KeptData: Codable, Equatable, Sendable {
 
     public static func available(userHome: String, clones: [Clone]) -> [KeptData] {
         CloneStore.leftoverData(userHome: userHome, clones: clones).compactMap { folder in
-            guard let data = try? Data(contentsOf: folder.appending(path: filename)),
-                  var kept = try? JSONDecoder().decode(KeptData.self, from: data) else { return nil }
-            kept.profileKey = folder.lastPathComponent
-            return kept
+            read(in: folder)
         }.sorted { $0.date > $1.date }
+    }
+
+    static func read(in folder: URL) -> KeptData? {
+        guard let data = try? Data(contentsOf: folder.appending(path: filename)),
+              var kept = try? JSONDecoder().decode(KeptData.self, from: data) else { return nil }
+        kept.profileKey = folder.lastPathComponent
+        return kept
+    }
+
+    static func forget(_ clone: Clone) {
+        try? FileManager.default.removeItem(at: clone.browserData.deletingLastPathComponent().appending(path: filename))
     }
 
     public func matches(name other: String, sourceID app: String?) -> Bool {
@@ -34,5 +42,15 @@ public struct KeptData: Codable, Equatable, Sendable {
 
     public func markReused(userHome: String) {
         try? FileManager.default.removeItem(at: CloneData.profileRoot(userHome).appending(path: profileKey).appending(path: Self.filename))
+    }
+}
+
+public struct Leftovers: Equatable, Sendable {
+    public let deletable, unclaimed: [URL]
+
+    public static func find(userHome: String, clones: [Clone], isInUse: (String) -> Bool) -> Leftovers {
+        let folders = CloneStore.leftoverData(userHome: userHome, clones: clones)
+        let deletable = folders.filter { KeptData.read(in: $0) != nil && !isInUse($0.lastPathComponent) }
+        return Leftovers(deletable: deletable, unclaimed: folders.filter { !deletable.contains($0) })
     }
 }

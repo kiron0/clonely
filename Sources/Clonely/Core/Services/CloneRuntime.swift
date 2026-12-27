@@ -33,6 +33,18 @@ public enum CloneRuntime {
         liveProcesses(for: item).first != nil
     }
 
+    public static func isInUse(profileKey key: String, userHome home: String) -> Bool {
+        let identifier = ClonelyPlistKey.cloneNamespace + key
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+        if running.contains(where: { !ProcessLifetime.didStop($0) }) { return true }
+        if !discordClients(in: CloneData.browserFolder(profileKey: key, userHome: home)).isEmpty { return true }
+        return NSWorkspace.shared.urlsForApplications(withBundleIdentifier: identifier).contains { owns($0, profileKey: key) }
+    }
+
+    static func owns(_ app: URL, profileKey key: String) -> Bool {
+        Set(app.pathComponents).isDisjoint(with: [".Trash", ".Trashes"]) && ClonePlist.storedKey(of: app) == key
+    }
+
     public static func stopProcesses(_ item: Clone, timeout seconds: TimeInterval = 8) async -> Bool {
         await ProcessLifetime.stop(liveProcesses(for: item), within: seconds)
     }

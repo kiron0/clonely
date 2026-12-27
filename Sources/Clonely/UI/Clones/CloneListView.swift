@@ -2,11 +2,6 @@ import ClonelyKit
 import ClonelyUI
 import SwiftUI
 
-private enum CloneOrder: String, CaseIterable {
-    case name = "Name"
-    case size = "Data size"
-}
-
 struct CloneListView: View {
     @EnvironmentObject private var state: MainViewModel
     @Environment(\.contentWidth) private var contentWidth
@@ -40,11 +35,8 @@ struct CloneListView: View {
             }
             .frame(maxWidth: contentWidth < Breakpoint.singleColumn ? .infinity : 280)
             Spacer(minLength: 0)
-            Menu {
-                Picker("Sort by", selection: $order) {
-                    ForEach(CloneOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.inline)
+            MenuButton(title: "Sort by \(order.rawValue.lowercased())", style: PillButtonStyle(kind: .secondary)) {
+                CloneOrder.allCases.map { choice in .choice(choice.rawValue, isSelected: choice == order) { order = choice } }
             } label: {
                 Label {
                     if contentWidth >= Breakpoint.iconOnlyActions { Text("Sort by \(order.rawValue.lowercased())") }
@@ -52,24 +44,14 @@ struct CloneListView: View {
                     ClonelyGlyph(name: .sort, size: 16)
                 }
             }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(PillButtonStyle(kind: .secondary))
-            .fixedSize()
-            .accessibilityLabel("Sort by \(order.rawValue.lowercased())")
         }
         if visible.isEmpty {
             emptyMessage
         } else {
-            ForEach(SourceApp.groupedSources(from: visible)) { app in
-                AppCard(app: app, clones: sorted(visible.filter { $0.sourceID == app.applicationID }))
+            ForEach(order.arrange(visible, sizes: state.storageBytes)) { group in
+                AppCard(app: group.app, clones: group.clones)
             }
         }
-    }
-
-    private func sorted(_ clones: [Clone]) -> [Clone] {
-        guard order == .size else { return clones }
-        return clones.sorted { (state.storageBytes[$0.profileKey] ?? 0) > (state.storageBytes[$1.profileKey] ?? 0) }
     }
 
     private var emptyMessage: some View {
@@ -167,6 +149,6 @@ private struct CloneRow: View {
                 .padding(.trailing, 8)
         }
         .rowHighlight(in: Corner.card - 8, inset: 0)
-        .contextMenu { CloneActions(clone: clone) }
+        .clickMenu(clone.name) { state.menu(for: clone) }
     }
 }

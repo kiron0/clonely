@@ -71,29 +71,79 @@ public enum CloneTransfer {
         guard FileManager.default.fileExists(atPath: source.path) else {
             return try CloneData.createPrivateDirectory(at: destination)
         }
-        try copyFolder(source, to: destination, path: [], discord: sourceID == DiscordLauncher.bundleID)
+        let discord = sourceID == DiscordLauncher.bundleID
+        try copyFolder(source, to: destination, path: [], ancestors: [], discord: discord, special: specialFolders(in: source, discord: discord))
     }
 
-    private static func copyFolder(_ source: URL, to destination: URL, path: [String], discord: Bool) throws {
+    private static func specialFolders(in source: URL, discord: Bool) -> Set<String> {
+        var special: Set<String> = [""]
+        let start = source.path.utf8.count + 1
+        FolderWalk.visit(source) { path, item in
+            guard item.fts_level > 0 else { return }
+            let parts = String(decoding: String(cString: path).utf8.dropFirst(start), as: UTF8.self).split(separator: "/").map(String.init)
+            let isPlain = [FTS_D, FTS_F].contains(Int32(item.fts_info))
+            guard !isPlain || isDisposable(parts.last ?? "", in: parts.dropLast(), discord: discord) else { return }
+            for depth in 1..<max(parts.count, 1) { special.insert(parts.prefix(depth).joined(separator: "/")) }
+        }
+        return special
+    }
+
+    public static func redirectPaths(in folder: URL, from former: String) throws {
         let fm = FileManager.default
+        let code = folder.appending(path: ClaudeCode.folderName)
+        let plugins = (try? fm.contentsOfDirectory(at: code.appending(path: "plugins"), includingPropertiesForKeys: nil)) ?? []
+        let settings = [code.appending(path: "settings.json"), code.appending(path: ".claude.json"), folder.appending(path: "codex-home/config.toml")]
+        func escaped(_ path: String) -> String { path.replacingOccurrences(of: "/", with: "\\/") }
+        let (old, new) = (former + "/", folder.path + "/")
+        for file in plugins.filter({ $0.pathExtension == "json" }) + settings {
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
+            let changed = text.replacingOccurrences(of: old, with: new).replacingOccurrences(of: escaped(old), with: escaped(new))
+            guard changed != text else { continue }
+            let mode = try fm.attributesOfItem(atPath: file.path)[.posixPermissions] ?? 0o600
+            try Data(changed.utf8).write(to: file, options: .atomic)
+            try fm.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path)
+        }
+    }
+
+    private static func copyFolder(_ source: URL, to destination: URL, path: [String], ancestors: [URL], discord: Bool,
+                                   special: Set<String>) throws {
+        let fm = FileManager.default
+        let opened = ancestors + [source.resolvingSymlinksInPath()]
         try CloneData.createPrivateDirectory(at: destination)
         let keys: [URLResourceKey] = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
         for item in try fm.contentsOfDirectory(at: source, includingPropertiesForKeys: keys) {
             let name = item.lastPathComponent
             guard !isDisposable(name, in: path, discord: discord) else { continue }
-            let values = try item.resourceValues(forKeys: Set(keys))
-            guard values.isSymbolicLink != true else { continue }
+            var origin = item
+            var values = try item.resourceValues(forKeys: Set(keys))
+            if values.isSymbolicLink == true {
+                guard path + [name] != [CodeEditor.userDataName], let linked = linkedItem(at: item, inside: opened) else { continue }
+                origin = linked
+                values = try linked.resourceValues(forKeys: Set(keys))
+            }
             let target = destination.appendingPathComponent(name)
             if values.isDirectory == true {
-                try copyFolder(item, to: target, path: path + [name], discord: discord)
+                let inside = path + [name]
+                if origin == item, !special.contains(inside.joined(separator: "/")),
+                   clonefile(item.path, target.path, UInt32(CLONE_NOFOLLOW)) == 0 { continue }
+                try copyFolder(origin, to: target, path: inside, ancestors: opened, discord: discord, special: special)
             } else if values.isRegularFile == true {
-                try fm.copyItem(at: item, to: target)
+                try fm.copyItem(at: origin, to: target)
             }
         }
     }
 
-    private static func isDisposable(_ name: String, in path: [String], discord: Bool) -> Bool {
+    private static func linkedItem(at link: URL, inside opened: [URL]) -> URL? {
+        let linked = link.resolvingSymlinksInPath()
+        guard let root = opened.first, linked.path.hasPrefix(root.path + "/"), !opened.contains(where: { $0.path == linked.path }),
+              FileManager.default.fileExists(atPath: linked.path) else { return nil }
+        return linked
+    }
+
+    private static func isDisposable<Path: Collection>(_ name: String, in path: Path, discord: Bool) -> Bool where Path.Element == String {
+        let path = Array(path)
         if name == ".DS_Store" || path.isEmpty && launcherFiles.contains(name) { return true }
+        if name.hasPrefix(".refresh-"), [["codex-home", "computer-use"], ["codex-home", "skydive"]].contains(path) { return true }
         let discordRoot = discord && path == ["data", "discord"]
         if discordRoot && (DiscordLauncher.isRuntimeFolder(name) || name.hasPrefix("installer.db")
             || ["download-app", "install-state", "logs", "sentry"].contains(name)) { return true }
@@ -113,7 +163,7 @@ public enum CloneTransfer {
 
 public struct BackupManifest: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
-        case format, name, appBundleID, icon, date
+        case format, name, appBundleID, icon, date, folder
         case sourceTitle = "appName"
         case releaseNumber = "appVersion"
     }
@@ -127,6 +177,7 @@ public struct BackupManifest: Codable, Equatable, Sendable {
     public let releaseNumber: String?
     public let icon: String
     public let date: Date
+    public var folder: String?
 }
 
 public struct OpenedBackup {
@@ -162,7 +213,8 @@ public enum CloneBackup {
             let manifest = BackupManifest(
                 format: BackupManifest.currentFormat, name: clone.name, sourceTitle: clone.sourceTitle,
                 appBundleID: clone.sourceID, releaseNumber: clone.copiedRelease,
-                icon: clone.icon.recipeString, date: Date())
+                icon: clone.icon.recipeString, date: Date(),
+                folder: clone.browserData.deletingLastPathComponent().path)
             try JSONEncoder().encode(manifest).write(to: work.appendingPathComponent(manifestName))
 
             let folder = destination.deletingLastPathComponent()

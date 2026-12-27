@@ -46,6 +46,15 @@ final class ChangelogHistoryTests: XCTestCase {
         XCTAssertEqual(info?["CFBundleShortVersionString"] as? String, version)
     }
 
+    func testNotesNameWhereDiscordDiffers() throws {
+        let releases = Changelog.readEntries(String(decoding: try repositoryFile("CHANGELOG.md"), as: UTF8.self))
+        let notes = try XCTUnwrap(Changelog.entry(for: "1.0.1", in: releases)).changes
+        func detail(_ title: String) -> String { notes.first { $0.title == title }?.detail ?? "" }
+        XCTAssertTrue(detail("App updates").contains("new versions come from Discord"))
+        XCTAssertTrue(detail("Sign-in links").contains("the copy you used last"))
+        XCTAssertTrue(detail("Discord").contains("about 2 GB"))
+    }
+
     func testChangelogParsing() {
         let releases = Changelog.readEntries("""
             # Changelog

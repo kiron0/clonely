@@ -62,7 +62,7 @@ struct WelcomeView: View {
     private var apps: some View {
         if !state.hasSurveyedApps {
             HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
+                Spinner()
                 Text("Looking for apps on your Mac\u{2026}")
                     .font(Typeface.body())
                     .foregroundStyle(Palette.muted)

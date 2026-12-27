@@ -1,5 +1,5 @@
 public enum LauncherRevision {
-    public static let current = "13"
+    public static let current = "15"
 }
 
 public struct LauncherBatch: Equatable {
