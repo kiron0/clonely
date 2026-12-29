@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2
+
+### Changed
+
+- **Updating Clonely**: Clonely now installs new versions itself instead of sending you to the release page. It shows what changed, downloads and checks the new version, then you choose when to restart.
+- **Automatic downloads**: Turn on Download updates automatically in About, and new versions are ready when you are. It’s off at first.
+
+### Fixed
+
+- **Update command**: The Terminal command no longer uses the GitHub service that stops answering when many requests come from one network.
+
 ## 1.0.1
 
 ### Changed

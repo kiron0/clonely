@@ -27,8 +27,13 @@ final class ClonelyLifecycle: NSObject, NSApplicationDelegate {
         menuBar = StatusItemController(state: state, preferences: preferences) { [weak self] in self?.showMainWindow() }
         hotKey = ShortcutManager { [weak self] in self?.menuBar?.togglePanel() }
         NotificationService.shared.openWindow = { [weak self] in self?.showMainWindow() }
+        NotificationService.shared.openUpdate = { [weak self] in
+            self?.showMainWindow()
+            self?.state.presentUpdate(from: ClonelyApp.releaseMonitor)
+        }
         NotificationService.shared.connectNotifications()
         bindApplicationEvents()
+        ClonelyApp.updateInstaller.removeAbandonedWork()
         Task {
             while !Task.isCancelled {
                 await ClonelyApp.releaseMonitor.pollWhenScheduled()
@@ -62,7 +67,12 @@ final class ClonelyLifecycle: NSObject, NSApplicationDelegate {
             .compactMap { $0 }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.announce($0) }
+            .sink { [weak self] in self?.receive($0) }
+            .store(in: &subscriptions)
+        ClonelyApp.updateSession.$phase
+            .filter { $0 == .ready }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.announceReadyUpdate() }
             .store(in: &subscriptions)
     }
 
@@ -89,12 +99,31 @@ final class ClonelyLifecycle: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func receive(_ update: PublishedRelease) {
+        let session = ClonelyApp.updateSession
+        if session.phase == .ready, session.release != update { session.cancel() }
+        if preferences.downloadsUpdates, ClonelyApp.releaseMonitor.pollsForReleases, !state.showsUpdateCheck {
+            session.start(update, inBackground: true)
+        } else {
+            announce(update)
+        }
+    }
+
+    private func announceReadyUpdate() {
+        guard let update = ClonelyApp.updateSession.release, ClonelyApp.updateSession.isInBackground,
+              preferences.notifies, preferences.notifiesUpdates, !NSApp.isActive else { return }
+        Task {
+            _ = await NotificationService.shared.post("Clonely \(update.version) is ready", "Open Clonely and choose Restart and update.",
+                                                      id: NotificationService.updatePrefix + update.version)
+        }
+    }
+
     private func announce(_ update: PublishedRelease) {
         guard preferences.notifies, preferences.notifiesUpdates, !NSApp.isActive,
               preferences.isFirstMention(ofUpdate: update.version) else { return }
         Task {
-            _ = await NotificationService.shared.post("Clonely \(update.version) is available", "Open Clonely to see how to update.",
-                                           id: "update-\(update.version)")
+            _ = await NotificationService.shared.post("Clonely \(update.version) is available", "Open Clonely to install it.",
+                                           id: NotificationService.updatePrefix + update.version)
         }
     }
 

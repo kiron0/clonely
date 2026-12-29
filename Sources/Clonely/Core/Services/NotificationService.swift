@@ -5,7 +5,10 @@ import UserNotifications
 final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationService()
 
+    static let updatePrefix = "update-"
+
     var openWindow: () -> Void = {}
+    var openUpdate: () -> Void = {}
 
     private var center: UNUserNotificationCenter? {
         Bundle.main.bundleIdentifier == nil ? nil : UNUserNotificationCenter.current()
@@ -28,7 +31,8 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse) async {
-        await MainActor.run { openWindow() }
+        let id = response.notification.request.identifier
+        await MainActor.run { id.hasPrefix(Self.updatePrefix) ? openUpdate() : openWindow() }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,

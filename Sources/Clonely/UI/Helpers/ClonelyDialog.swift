@@ -24,12 +24,14 @@ package struct ClonelyDialog: View {
     let icon: NSImage?
     let title: String
     let message: String
+    let detail: AnyView?
     let actions: [DialogAction]
 
-    package init(icon: NSImage? = nil, title: String, message: String, actions: [DialogAction]) {
+    package init(icon: NSImage? = nil, title: String, message: String, detail: AnyView? = nil, actions: [DialogAction]) {
         self.icon = icon
         self.title = title
         self.message = message
+        self.detail = detail
         self.actions = actions
     }
 
@@ -49,6 +51,7 @@ package struct ClonelyDialog: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            detail
             if actions.count > 2 {
                 VStack(spacing: 8) { buttons(fillsWidth: true) }
             } else {

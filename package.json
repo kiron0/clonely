@@ -1,6 +1,6 @@
 {
   "name": "clonely-macos-app",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Build, install, and launch the native Clonely macOS app.",
   "scripts": {

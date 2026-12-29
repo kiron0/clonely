@@ -9,10 +9,13 @@ struct ClonelyApp: App {
     @NSApplicationDelegateAdaptor(ClonelyLifecycle.self) var lifecycle
     @StateObject private var state = MainViewModel.shared
     @StateObject private var releaseMonitor = ClonelyApp.releaseMonitor
+    @StateObject private var updateSession = ClonelyApp.updateSession
 
     static let releaseMonitor = ReleaseMonitor(
         provider: GitHubReleases(endpoint: ClonelyConfig.latestReleaseURL),
         installed: ClonelyConfig.releaseNumber)
+    static let updateInstaller = UpdateInstaller(replacing: Bundle.main.bundleURL)
+    static let updateSession = UpdateSession(installer: updateInstaller)
 
     init() { Typeface.register(from: Bundle.main.resourceURL?.appendingPathComponent("Fonts")) }
 
@@ -21,6 +24,7 @@ struct ClonelyApp: App {
             MainWindowView()
                 .environmentObject(state)
                 .environmentObject(releaseMonitor)
+                .environmentObject(updateSession)
                 .environmentObject(ConfigStore.shared)
                 .modifier(MainWindowOpener(lifecycle: lifecycle))
         }

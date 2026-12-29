@@ -10,7 +10,7 @@ final class LauncherRevisionTests: BundleTestCase {
         let core = package.appending(path: "Sources/Clonely/Core")
         let appOnly: Set<String> = [
             "CloneEdit", "ClonelyConfig", "NotificationService", "RunningMonitor", "ShortcutManager",
-            "ReleaseLookup", "ReleaseMonitor", "CloneFilter", "Changelog", "CloneCatalog", "Diagnostics",
+            "ReleaseLookup", "ReleaseMonitor", "UpdateHandover", "UpdateInstaller", "UpdateSession", "CloneFilter", "Changelog", "CloneCatalog", "Diagnostics",
             "Shortcut", "CloneTransfer", "BackupKeychain", "PasswordRule",
             "FirstClonePrompt", "KeptData", "MenuNavigation", "MenuPlacement", "AppNotes", "SignedRights"
         ]

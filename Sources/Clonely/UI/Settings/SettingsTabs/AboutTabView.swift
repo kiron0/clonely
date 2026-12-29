@@ -6,6 +6,8 @@ import SwiftUI
 struct AboutTabView: View {
     @EnvironmentObject private var state: MainViewModel
     @EnvironmentObject private var releaseMonitor: ReleaseMonitor
+    @EnvironmentObject private var updateSession: UpdateSession
+    @EnvironmentObject private var preferences: ConfigStore
     @Environment(\.contentWidth) private var contentWidth
     @State private var hasCopied = false
 
@@ -14,6 +16,12 @@ struct AboutTabView: View {
         SettingsSection(title: "Updates") {
             SettingsToggle(title: "Check for updates automatically", detail: "Once a day, from GitHub. Nothing about your clones is sent.",
                            isOn: Binding(get: { releaseMonitor.pollsForReleases }, set: { releaseMonitor.pollsForReleases = $0 }))
+            SettingsDivider()
+            SettingsToggle(title: "Download updates automatically", detail: "Clonely gets the new version ready. You choose when to restart.",
+                           isOn: Binding(get: { releaseMonitor.pollsForReleases && preferences.downloadsUpdates },
+                                         set: { preferences.downloadsUpdates = $0 }))
+                .disabled(!releaseMonitor.pollsForReleases)
+                .opacity(releaseMonitor.pollsForReleases ? 1 : 0.45)
             SettingsDivider()
             SettingsRow(title: "What\u{2019}s new", detail: "The changes in this version") {
                 button("Read") { state.presentChangelog() }.disabled(!state.canShowChangelog)
@@ -72,8 +80,13 @@ struct AboutTabView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 8) {
                 if let update = releaseMonitor.offer {
-                    Button("Download \(update.version)") { NSWorkspace.shared.open(update.url) }
-                        .buttonStyle(PillButtonStyle(kind: .primary))
+                    if updateSession.isReady(for: update) {
+                        Button("Restart and update") { state.restart(with: updateSession) }
+                            .buttonStyle(PillButtonStyle(kind: .primary))
+                    } else {
+                        Button("Update to \(update.version)") { state.presentUpdate(from: releaseMonitor) }
+                            .buttonStyle(PillButtonStyle(kind: .primary))
+                    }
                 } else {
                     Button("Check for updates") { state.checkForUpdates(with: releaseMonitor) }
                         .buttonStyle(PillButtonStyle(kind: .primary))

@@ -140,6 +140,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func showMenu() {
         closePanel()
         let menu = NSMenu()
+        if let title = updateTitle {
+            menu.addItem(entry(title, #selector(openUpdate)))
+            menu.addItem(.separator())
+        }
         menu.addItem(entry("Open Clonely", #selector(openOverview)))
         menu.addItem(entry("New Clone\u{2026}", #selector(newClone)))
         menu.addItem(entry("Settings\u{2026}", #selector(openSettings)))
@@ -160,6 +164,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
         item.target = self
         return item
+    }
+
+    private var updateTitle: String? {
+        guard let version = ClonelyApp.releaseMonitor.offer?.version else { return nil }
+        if ClonelyApp.updateSession.phase == .ready { return "Restart to Update to \(version)" }
+        return ClonelyApp.updateSession.isLoading ? "Downloading Clonely \(version)\u{2026}" : "Update to Clonely \(version)\u{2026}"
+    }
+
+    @objc private func openUpdate() {
+        showWindow()
+        if ClonelyApp.updateSession.phase == .ready { state.restart(with: ClonelyApp.updateSession) } else { state.presentUpdate(from: ClonelyApp.releaseMonitor) }
     }
 
     @objc private func openOverview() {

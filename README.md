@@ -89,6 +89,6 @@ curl -fsSL https://clonely.kiron.dev/install | bash
 
 One download works on both Apple silicon and Intel Macs, with macOS 13 or later.
 
-Clonely tells you when a new version is out. Run the Terminal command again to update; your clones and their data stay as they are.
+Clonely tells you when a new version is out. Choose **Update**, and it downloads and checks the new version. Then choose **Restart and update** when it suits you. Your clones and their data stay as they are. Versions 1.0.0 and 1.0.1 can’t do this yet, so run the Terminal command once to move on from them.
 
 [Website](https://clonely.kiron.dev) · [Docs](https://clonely.kiron.dev/docs) · [Help](https://clonely.kiron.dev/help) · [Privacy](https://clonely.kiron.dev/privacy) · [Contributing](https://clonely.kiron.dev/docs/contributing) · [Report a problem](https://github.com/kiron0/clonely/issues) · [Buy me a coffee](https://buymeacoffee.com/_thk) · [MIT license](LICENSE) © [Toufiq Hasan Kiron](https://github.com/kiron0)
