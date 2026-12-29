@@ -19,6 +19,4 @@ enum ClonelyConfig {
     static var releaseNumber: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
-
-    static let installCommand = "curl -fsSL https://clonely.kiron.dev/install | bash"
 }

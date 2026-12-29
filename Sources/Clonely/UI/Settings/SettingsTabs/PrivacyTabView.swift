@@ -25,7 +25,7 @@ struct PrivacyTabView: View {
 
     var body: some View {
         SettingsSection(title: "Privacy") {
-            SettingsRow(title: "Network", detail: "Clonely has no account, tracking or analytics. It only asks GitHub for new versions, and you can turn that off in About.") { EmptyView() }
+            SettingsRow(title: "Network", detail: "Clonely has no account, tracking or analytics. It only asks GitHub for new versions, which you can turn off in About, and downloads one when you choose Update or turn on automatic downloads.") { EmptyView() }
             SettingsDivider()
             SettingsRow(title: "Who can read it", detail: "Only your macOS account can open a clone\u{2019}s data folder") { EmptyView() }
         }

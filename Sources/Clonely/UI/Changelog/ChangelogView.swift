@@ -17,6 +17,25 @@ enum CloneUpdateStatus: Equatable {
     }
 }
 
+struct ChangeList: View {
+    let changes: [ChangelogEntry.ChangeItem]
+
+    var body: some View {
+        ForEach(changes.indices, id: \.self) { index in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(changes[index].title).font(Typeface.strong()).foregroundStyle(Palette.text)
+                Text(changes[index].detail).font(Typeface.body(.small)).foregroundStyle(Palette.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 14)
+            .overlay(alignment: .topLeading) {
+                Circle().fill(Palette.accent).frame(width: 6, height: 6).padding(.top, 6)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
 struct ChangelogView: View {
     let notes: ChangelogEntry
     let status: CloneUpdateStatus?
@@ -33,9 +52,7 @@ struct ChangelogView: View {
             .accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(notes.changes.indices, id: \.self) { index in
-                        highlight(notes.changes[index])
-                    }
+                    ChangeList(changes: notes.changes)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -46,19 +63,6 @@ struct ChangelogView: View {
         }
         .padding(24)
         .frame(width: 480)
-    }
-
-    private func highlight(_ item: ChangelogEntry.ChangeItem) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(item.title).font(Typeface.strong()).foregroundStyle(Palette.text)
-            Text(item.detail).font(Typeface.body(.small)).foregroundStyle(Palette.muted)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, 14)
-        .overlay(alignment: .topLeading) {
-            Circle().fill(Palette.accent).frame(width: 6, height: 6).padding(.top, 6)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     private var controls: some View {

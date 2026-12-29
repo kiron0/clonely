@@ -710,6 +710,20 @@ final class MainViewModel: ObservableObject {
         Task { await monitor.requestLatestRelease() }
     }
 
+    func presentUpdate(from monitor: ReleaseMonitor) {
+        guard monitor.offer != nil else { return checkForUpdates(with: monitor) }
+        guard !hasDialog else { return }
+        showsUpdateCheck = true
+    }
+
+    func restart(with session: UpdateSession) {
+        guard showsUpdateCheck || !hasDialog else { return }
+        showsUpdateCheck = true
+        session.install { [weak self] in
+            while self?.isProcessing == true { try? await Task.sleep(nanoseconds: 100_000_000) }
+        } quit: { NSApp.terminate(nil) }
+    }
+
     func requestNewClone(from sourceURL: URL? = nil) {
         guard !isProcessing, !hasDialog else { return }
         newCloneRequest = NewCloneRequest(sourceURL: sourceURL, isFirst: clones.isEmpty)

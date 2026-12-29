@@ -32,7 +32,8 @@ final class ConfigStore: ObservableObject {
         static let notifiesUpdates = "notifications.updates"
         static let notifiesClones = "notifications.clones"
         static let announcedUpdate = "notifications.announcedUpdate"
-        static let all = [canvas, stillness, menuBarItem, runningCount, iconClick, keepsRunning, dockIcon, background, shortcut,
+        static let downloadsUpdates = "update.downloadsAutomatically"
+        static let all = [downloadsUpdates, canvas, stillness, menuBarItem, runningCount, iconClick, keepsRunning, dockIcon, background, shortcut,
                           defaultIcon, opensNew, notifies, notifiesUpdates, notifiesClones,
                           SharedPreferences.theme, SharedPreferences.routesLinks, SharedPreferences.suggestsRelaunch]
     }
@@ -56,6 +57,7 @@ final class ConfigStore: ObservableObject {
     @Published var suggestsRelaunch: Bool { didSet { save(suggestsRelaunch, SharedPreferences.suggestsRelaunch) } }
     @Published var notifies: Bool { didSet { save(notifies, Key.notifies) } }
     @Published var notifiesUpdates: Bool { didSet { save(notifiesUpdates, Key.notifiesUpdates) } }
+    @Published var downloadsUpdates: Bool { didSet { save(downloadsUpdates, Key.downloadsUpdates) } }
     @Published var notifiesClones: Bool { didSet { save(notifiesClones, Key.notifiesClones) } }
 
     init(store: UserDefaults = .standard) {
@@ -81,6 +83,7 @@ final class ConfigStore: ObservableObject {
         notifies = flag(Key.notifies, false)
         notifiesUpdates = flag(Key.notifiesUpdates, true)
         notifiesClones = flag(Key.notifiesClones, true)
+        downloadsUpdates = flag(Key.downloadsUpdates, false)
     }
 
     var staysOpen: Bool { showsMenuBarItem && keepsRunning }
@@ -119,6 +122,7 @@ final class ConfigStore: ObservableObject {
         notifies = fresh.notifies
         notifiesUpdates = fresh.notifiesUpdates
         notifiesClones = fresh.notifiesClones
+        downloadsUpdates = fresh.downloadsUpdates
     }
 
     private func save(_ value: Any?, _ key: String) {
